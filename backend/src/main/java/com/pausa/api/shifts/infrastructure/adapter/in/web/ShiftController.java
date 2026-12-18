@@ -1,0 +1,198 @@
+package com.pausa.api.shifts.infrastructure.adapter.in.web;
+
+import com.pausa.api.shifts.domain.port.in.ManageShiftUseCase;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/turnos")
+public class ShiftController {
+
+    private final ManageShiftUseCase manageShiftUseCase;
+
+    public ShiftController(ManageShiftUseCase manageShiftUseCase) {
+        this.manageShiftUseCase = manageShiftUseCase;
+    }
+
+    public record OpenShiftRequest(
+            @NotNull Long tipo_turno_config_id,
+            @NotNull @DecimalMin("0.00") BigDecimal fondo_caja_inicial,
+            String observaciones
+    ) {
+    }
+
+    public record CloseShiftRequest(
+            @DecimalMin("0.00") BigDecimal saldo_final_real,
+            Map<String, Integer> detalle_billetes,
+            String observaciones
+    ) {
+    }
+
+    public record CurrentShiftResponse(
+            boolean activo,
+            Long turno_id,
+            String estado,
+            Long user_id,
+            String usuario,
+            Long tipo_turno_config_id,
+            String tipo_turno,
+            Instant fecha_apertura,
+            String horas_transcurridas,
+            Long caja_sesion_id,
+            BigDecimal saldo_inicial,
+            String observaciones
+    ) {
+        static CurrentShiftResponse fromActive(ManageShiftUseCase.ActiveShiftView v) {
+            return new CurrentShiftResponse(
+                    true,
+                    v.shift().id(),
+                    v.shift().estado().name(),
+                    v.shift().userId(),
+                    v.usuarioNombre(),
+                    v.shift().tipoTurnoConfigId(),
+                    v.tipoTurnoNombre(),
+                    v.shift().fechaApertura(),
+                    v.horasTranscurridas(),
+                    v.cashSession() != null ? v.cashSession().cajaSesionId() : null,
+                    v.cashSession() != null ? v.cashSession().saldoInicial() : BigDecimal.ZERO,
+                    v.shift().observaciones()
+            );
+        }
+
+        static CurrentShiftResponse none() {
+            return new CurrentShiftResponse(
+                    false, null, "SIN_TURNO", null, null, null, null, null, "00:00", null, BigDecimal.ZERO, null
+            );
+        }
+    }
+
+    public record CloseShiftResponse(
+            Long turno_id,
+            String estado_turno,
+            Instant fecha_cierre,
+            Long caja_sesion_id,
+            String estado_caja,
+            BigDecimal saldo_inicial,
+            BigDecimal saldo_final_teorico,
+            BigDecimal saldo_final_real,
+            BigDecimal diferencia,
+            List<String> advertencias
+    ) {
+        static CloseShiftResponse from(ManageShiftUseCase.CloseShiftResult r) {
+            var cs = r.cashSession();
+            return new CloseShiftResponse(
+                    r.shift().id(),
+                    r.shift().estado().name(),
+                    r.shift().fechaCierre(),
+                    cs.cajaSesionId(),
+                    cs.estado(),
+                    cs.saldoInicial(),
+                    cs.saldoFinalTeorico(),
+                    cs.saldoFinalReal(),
+                    cs.diferencia(),
+                    r.advertencias()
+            );
+        }
+    }
+
+    public record ShiftHistoryItemResponse(
+            Long turno_id,
+            Long user_id,
+            String usuario,
+            String tipo_turno,
+            String estado_turno,
+            Instant fecha_apertura,
+            Instant fecha_cierre,
+            String duracion_horas,
+            String observaciones,
+            Long caja_sesion_id,
+            String estado_caja,
+            BigDecimal saldo_inicial,
+            BigDecimal saldo_final_teorico,
+            BigDecimal saldo_final_real,
+            BigDecimal diferencia
+    ) {
+        static ShiftHistoryItemResponse from(ManageShiftUseCase.ShiftHistoryItemView v) {
+            var cs = v.cashSession();
+            return new ShiftHistoryItemResponse(
+                    v.shift().id(),
+                    v.shift().userId(),
+                    v.usuarioNombre(),
+                    v.tipoTurnoNombre(),
+                    v.shift().estado().name(),
+                    v.shift().fechaApertura(),
+                    v.shift().fechaCierre(),
+                    v.duracionHoras(),
+                    v.shift().observaciones(),
+                    cs != null ? cs.cajaSesionId() : null,
+                    cs != null ? cs.estado() : null,
+                    cs != null ? cs.saldoInicial() : null,
+                    cs != null ? cs.saldoFinalTeorico() : null,
+                    cs != null ? cs.saldoFinalReal() : null,
+                    cs != null ? cs.diferencia() : null
+            );
+        }
+    }
+
+    public record PagedShiftHistoryResponse(
+            List<ShiftHistoryItemResponse> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages
+    ) {
+    }
+
+    @GetMapping("/actual")
+    public ResponseEntity<CurrentShiftResponse> getCurrent() {
+        return ResponseEntity.ok(
+                manageShiftUseCase.getCurrentShift()
+                        .map(CurrentShiftResponse::fromActive)
+                        .orElseGet(CurrentShiftResponse::none)
+        );
+    }
+
+    @PostMapping("/abrir")
+    public ResponseEntity<CurrentShiftResponse> open(@Valid @RequestBody OpenShiftRequest request) {
+        var view = manageShiftUseCase.openShift(new ManageShiftUseCase.OpenShiftCommand(
+                request.tipo_turno_config_id(),
+                request.fondo_caja_inicial(),
+                request.observaciones()
+        ));
+        return ResponseEntity.status(HttpStatus.CREATED).body(CurrentShiftResponse.fromActive(view));
+    }
+
+    @PostMapping("/cerrar")
+    public ResponseEntity<CloseShiftResponse> close(@Valid @RequestBody CloseShiftRequest request) {
+        var result = manageShiftUseCase.closeShift(new ManageShiftUseCase.CloseShiftCommand(
+                request.saldo_final_real(),
+                request.detalle_billetes(),
+                request.observaciones()
+        ));
+        return ResponseEntity.ok(CloseShiftResponse.from(result));
+    }
+
+    @GetMapping("/historial")
+    public ResponseEntity<PagedShiftHistoryResponse> history(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        var result = manageShiftUseCase.getHistory(page, size);
+        return ResponseEntity.ok(new PagedShiftHistoryResponse(
+                result.items().stream().map(ShiftHistoryItemResponse::from).toList(),
+                result.page(),
+                result.size(),
+                result.totalElements(),
+                result.totalPages()
+        ));
+    }
+}

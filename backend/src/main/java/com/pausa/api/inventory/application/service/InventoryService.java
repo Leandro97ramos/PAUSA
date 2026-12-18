@@ -1,0 +1,416 @@
+package com.pausa.api.inventory.application.service;
+
+import com.pausa.api.config.domain.port.out.ConfigValidationPort;
+import com.pausa.api.inventory.domain.model.*;
+import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
+import com.pausa.api.inventory.domain.port.in.GetPriceHistoryQuery;
+import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
+import com.pausa.api.inventory.domain.port.in.SearchProductsQuery;
+import com.pausa.api.inventory.domain.port.out.ElementRepositoryPort;
+import com.pausa.api.inventory.domain.port.out.PriceHistoryRepositoryPort;
+import com.pausa.api.inventory.domain.port.out.ProductRepositoryPort;
+import com.pausa.api.shared.domain.exception.ConflictException;
+import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
+import com.pausa.api.shared.domain.port.out.CurrentUserPort;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+@Transactional(readOnly = true)
+public class InventoryService implements
+        ManageProductUseCase,
+        SearchProductsQuery,
+        BulkPriceUpdateUseCase,
+        GetPriceHistoryQuery {
+
+    private static final String HEADER_MARCAS = "MARCAS";
+    private static final String HEADER_CATEGORIAS = "CATEGORIAS";
+    private static final String HEADER_UNIDADES = "UNIDADES_MEDIDA";
+    private static final String HEADER_IVA = "ALICUOTAS_IVA";
+
+    private final ElementRepositoryPort elementRepository;
+    private final ProductRepositoryPort productRepository;
+    private final PriceHistoryRepositoryPort priceHistoryRepository;
+    private final ConfigValidationPort configValidationPort;
+    private final CurrentUserPort currentUserPort;
+
+    public InventoryService(
+            ElementRepositoryPort elementRepository,
+            ProductRepositoryPort productRepository,
+            PriceHistoryRepositoryPort priceHistoryRepository,
+            ConfigValidationPort configValidationPort,
+            CurrentUserPort currentUserPort
+    ) {
+        this.elementRepository = elementRepository;
+        this.productRepository = productRepository;
+        this.priceHistoryRepository = priceHistoryRepository;
+        this.configValidationPort = configValidationPort;
+        this.currentUserPort = currentUserPort;
+    }
+
+    @Override
+    @Transactional
+    public Product create(CreateProductCommand command) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Long userId = currentUserPort.getCurrentUserId();
+
+        validateCatalogReferences(command.identidad(), command.finanzas().ivaConfigId(), companyId);
+
+        String barcode = command.identidad().codigoBarras().trim();
+        Element element = elementRepository.findByCodigoBarras(barcode)
+                .map(existingElement -> {
+                    // RN-INV-02: No duplicar (elemento_id, company_id)
+                    if (productRepository.existsByElementoIdAndCompanyId(existingElement.id(), companyId)) {
+                        throw new ConflictException(
+                                "INV_DUPLICATE_BARCODE",
+                                "Ya existe un producto registrado con el código de barras " + barcode
+                        );
+                    }
+                    return existingElement;
+                })
+                .orElseGet(() -> elementRepository.save(new Element(
+                        null,
+                        barcode,
+                        command.identidad().nombre().trim(),
+                        command.identidad().descripcion(),
+                        command.identidad().marcaConfigId(),
+                        command.identidad().categoriaConfigId(),
+                        command.identidad().unidadConfigId(),
+                        command.identidad().imagenUrl(),
+                        Instant.now()
+                )));
+
+        List<ProductPrice> computedPrices = computePriceLists(
+                command.finanzas().precioCosto(),
+                command.finanzas().listasPrecios(),
+                command.finanzas().redondeo(),
+                null
+        );
+
+        Instant now = Instant.now();
+        LogisticsInput logistics = command.logistica();
+        Product toSave = new Product(
+                null,
+                element,
+                companyId,
+                logistics != null ? logistics.proveedorId() : null,
+                command.finanzas().ivaConfigId(),
+                command.finanzas().precioCosto(),
+                logistics != null && logistics.stockActual() != null ? logistics.stockActual() : BigDecimal.ZERO,
+                logistics != null && logistics.stockMinimo() != null ? logistics.stockMinimo() : BigDecimal.ZERO,
+                logistics != null && logistics.stockIdeal() != null ? logistics.stockIdeal() : BigDecimal.ZERO,
+                logistics != null ? logistics.ubicacion() : null,
+                true,
+                0L,
+                now,
+                null,
+                now,
+                computedPrices
+        );
+
+        Product saved = productRepository.save(toSave);
+
+        // RN-INV-03: Registro inicial en histórico de precios
+        BigDecimal lista1 = saved.getPrecioLista1();
+        priceHistoryRepository.save(new PriceHistoryEntry(
+                null,
+                saved.id(),
+                userId,
+                saved.precioCosto(),
+                saved.precioCosto(),
+                lista1,
+                lista1,
+                "ALTA_INICIAL",
+                now
+        ));
+
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Product update(Long productId, UpdateProductCommand command) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Long userId = currentUserPort.getCurrentUserId();
+
+        Product existing = productRepository.findByIdAndCompanyId(productId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "INV_PRODUCT_NOT_FOUND",
+                        "Producto no encontrado: " + productId
+                ));
+
+        // RN-INV-04: Bloqueo optimista explícito
+        if (command.version() != null && !command.version().equals(existing.version())) {
+            throw new OptimisticLockingFailureException(
+                    "El producto fue modificado por otro usuario (versión esperada "
+                            + existing.version() + ", recibida " + command.version() + ")"
+            );
+        }
+
+        validateCatalogReferences(command.identidad(), command.finanzas().ivaConfigId(), companyId);
+
+        String newBarcode = command.identidad().codigoBarras().trim();
+        if (elementRepository.existsByCodigoBarrasAndIdNot(newBarcode, existing.element().id())) {
+            throw new ConflictException(
+                    "INV_DUPLICATE_BARCODE",
+                    "El código de barras " + newBarcode + " ya pertenece a otro artículo"
+            );
+        }
+
+        Element updatedElement = elementRepository.save(new Element(
+                existing.element().id(),
+                newBarcode,
+                command.identidad().nombre().trim(),
+                command.identidad().descripcion(),
+                command.identidad().marcaConfigId(),
+                command.identidad().categoriaConfigId(),
+                command.identidad().unidadConfigId(),
+                command.identidad().imagenUrl(),
+                existing.element().createdAt()
+        ));
+
+        List<ProductPrice> computedPrices = computePriceLists(
+                command.finanzas().precioCosto(),
+                command.finanzas().listasPrecios(),
+                command.finanzas().redondeo(),
+                existing.id()
+        );
+
+        BigDecimal previousCost = existing.precioCosto();
+        BigDecimal newCost = command.finanzas().precioCosto();
+        BigDecimal previousLista1 = existing.getPrecioLista1();
+        BigDecimal newLista1 = computedPrices.stream()
+                .filter(p -> p.nroLista() == 1)
+                .map(ProductPrice::precioFinal)
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
+
+        boolean priceChanged = previousCost.compareTo(newCost) != 0
+                || previousLista1.compareTo(newLista1) != 0;
+
+        Instant now = Instant.now();
+        LogisticsInput logistics = command.logistica();
+        Product toUpdate = new Product(
+                existing.id(),
+                updatedElement,
+                companyId,
+                logistics != null ? logistics.proveedorId() : existing.proveedorId(),
+                command.finanzas().ivaConfigId(),
+                newCost,
+                logistics != null && logistics.stockActual() != null ? logistics.stockActual() : existing.stockActual(),
+                logistics != null && logistics.stockMinimo() != null ? logistics.stockMinimo() : existing.stockMinimo(),
+                logistics != null && logistics.stockIdeal() != null ? logistics.stockIdeal() : existing.stockIdeal(),
+                logistics != null ? logistics.ubicacion() : existing.ubicacion(),
+                existing.visible(),
+                command.version() != null ? command.version() : existing.version(),
+                priceChanged ? now : existing.precioActualizadoAt(),
+                existing.ultimaVentaAt(),
+                now,
+                computedPrices
+        );
+
+        Product saved = productRepository.save(toUpdate);
+
+        // RN-INV-03: Auditoría de precios si cambió costo o Lista 1
+        if (priceChanged) {
+            String motivo = command.motivoCambioPrecio() != null && !command.motivoCambioPrecio().isBlank()
+                    ? command.motivoCambioPrecio().trim()
+                    : "EDICION_MANUAL";
+            priceHistoryRepository.save(new PriceHistoryEntry(
+                    null,
+                    saved.id(),
+                    userId,
+                    previousCost,
+                    newCost,
+                    previousLista1,
+                    newLista1,
+                    motivo,
+                    now
+            ));
+        }
+
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Product deactivate(Long productId) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Product existing = productRepository.findByIdAndCompanyId(productId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "INV_PRODUCT_NOT_FOUND",
+                        "Producto no encontrado: " + productId
+                ));
+
+        Product deactivated = new Product(
+                existing.id(),
+                existing.element(),
+                existing.companyId(),
+                existing.proveedorId(),
+                existing.ivaConfigId(),
+                existing.precioCosto(),
+                existing.stockActual(),
+                existing.stockMinimo(),
+                existing.stockIdeal(),
+                existing.ubicacion(),
+                false,
+                existing.version(),
+                existing.precioActualizadoAt(),
+                existing.ultimaVentaAt(),
+                Instant.now(),
+                existing.listasPrecios()
+        );
+        return productRepository.save(deactivated);
+    }
+
+    @Override
+    public PagedResult<Product> search(SearchFilter filter, int page, int size) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        return productRepository.search(companyId, filter, Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+    }
+
+    @Override
+    public Product getById(Long productId) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        return productRepository.findByIdAndCompanyId(productId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "INV_PRODUCT_NOT_FOUND",
+                        "Producto no encontrado: " + productId
+                ));
+    }
+
+    @Override
+    @Transactional
+    public BulkPriceUpdateResult applyBulkPercentage(BulkPriceUpdateCommand command) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Long userId = currentUserPort.getCurrentUserId();
+
+        List<Product> targets = productRepository.findForBulkUpdate(
+                companyId,
+                command.categoriaConfigId(),
+                command.marcaConfigId(),
+                command.productIds()
+        );
+
+        Instant now = Instant.now();
+        String motivo = command.motivo() != null && !command.motivo().isBlank()
+                ? command.motivo().trim()
+                : "AUMENTO_MASIVO_PORCENTAJE";
+        RoundingRule roundingRule = command.redondeo() != null ? command.redondeo() : RoundingRule.none();
+
+        int updatedCount = 0;
+        for (Product existing : targets) {
+            BigDecimal previousCost = existing.precioCosto();
+            BigDecimal previousLista1 = existing.getPrecioLista1();
+
+            BigDecimal newCost = PricingCalculator.applyPercentageAdjustment(previousCost, command.porcentaje());
+            List<ProductPrice> recalculatedLists = existing.listasPrecios().stream()
+                    .map(list -> new ProductPrice(
+                            list.id(),
+                            existing.id(),
+                            list.nroLista(),
+                            list.margenUtilidad(),
+                            PricingCalculator.calculateFinalPrice(newCost, list.margenUtilidad(), roundingRule)
+                    ))
+                    .toList();
+
+            Product updated = new Product(
+                    existing.id(),
+                    existing.element(),
+                    existing.companyId(),
+                    existing.proveedorId(),
+                    existing.ivaConfigId(),
+                    newCost,
+                    existing.stockActual(),
+                    existing.stockMinimo(),
+                    existing.stockIdeal(),
+                    existing.ubicacion(),
+                    existing.visible(),
+                    existing.version(),
+                    now,
+                    existing.ultimaVentaAt(),
+                    now,
+                    recalculatedLists
+            );
+
+            Product saved = productRepository.save(updated);
+            BigDecimal newLista1 = saved.getPrecioLista1();
+
+            if (previousCost.compareTo(newCost) != 0 || previousLista1.compareTo(newLista1) != 0) {
+                priceHistoryRepository.save(new PriceHistoryEntry(
+                        null,
+                        saved.id(),
+                        userId,
+                        previousCost,
+                        newCost,
+                        previousLista1,
+                        newLista1,
+                        motivo,
+                        now
+                ));
+            }
+            updatedCount++;
+        }
+
+        return new BulkPriceUpdateResult(updatedCount);
+    }
+
+    @Override
+    public List<PriceHistoryEntry> getHistory(Long productId) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        productRepository.findByIdAndCompanyId(productId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "INV_PRODUCT_NOT_FOUND",
+                        "Producto no encontrado: " + productId
+                ));
+        return priceHistoryRepository.findByProductIdOrderByFechaDesc(productId);
+    }
+
+    private void validateCatalogReferences(IdentityInput identity, Long ivaConfigId, Long companyId) {
+        configValidationPort.validateDetailBelongsToHeader(identity.marcaConfigId(), HEADER_MARCAS, companyId);
+        configValidationPort.validateDetailBelongsToHeader(identity.categoriaConfigId(), HEADER_CATEGORIAS, companyId);
+        configValidationPort.validateDetailBelongsToHeader(identity.unidadConfigId(), HEADER_UNIDADES, companyId);
+        if (ivaConfigId != null) {
+            configValidationPort.validateDetailBelongsToHeader(ivaConfigId, HEADER_IVA, companyId);
+        }
+    }
+
+    private List<ProductPrice> computePriceLists(
+            BigDecimal precioCosto,
+            List<PriceListInput> inputs,
+            RoundingRule redondeo,
+            Long productId
+    ) {
+        if (inputs == null || inputs.isEmpty()) {
+            throw new IllegalArgumentException("Debe definir al menos la Lista 1 de precios");
+        }
+
+        RoundingRule rule = redondeo != null ? redondeo : RoundingRule.none();
+        Set<Integer> seenLists = new HashSet<>();
+
+        return inputs.stream()
+                .map(input -> {
+                    if (input.nroLista() < 1 || input.nroLista() > 5) {
+                        throw new IllegalArgumentException("El número de lista debe estar entre 1 y 5");
+                    }
+                    if (!seenLists.add(input.nroLista())) {
+                        throw new IllegalArgumentException("Lista de precio duplicada: " + input.nroLista());
+                    }
+                    // RN-INV-01: precio_costo ya incluye IVA -> precio_final = redondear(costo * (1 + margen / 100))
+                    BigDecimal finalPrice = PricingCalculator.calculateFinalPrice(
+                            precioCosto,
+                            input.margenUtilidad(),
+                            rule
+                    );
+                    return new ProductPrice(null, productId, input.nroLista(), input.margenUtilidad(), finalPrice);
+                })
+                .toList();
+    }
+}

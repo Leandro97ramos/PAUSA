@@ -1,0 +1,140 @@
+package com.pausa.api.treasury.infrastructure.adapter.in.web;
+
+import com.pausa.api.treasury.domain.port.in.TreasuryUseCase;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/tesoreria")
+public class TreasuryController {
+
+    private final TreasuryUseCase treasuryUseCase;
+
+    public TreasuryController(TreasuryUseCase treasuryUseCase) {
+        this.treasuryUseCase = treasuryUseCase;
+    }
+
+    public record RegisterMovementRequest(
+            @NotNull Boolean es_ingreso,
+            @NotNull @DecimalMin(value = "0.01", message = "El monto debe ser mayor a 0") BigDecimal monto,
+            @NotBlank String descripcion,
+            @NotBlank @Size(max = 100) String destino,
+            Long tipo_movimiento_config_id,
+            @Size(max = 100) String referencia_externa,
+            @Size(max = 255) String comprobante_url,
+            Boolean confirmar_sin_saldo
+    ) {
+        TreasuryUseCase.RegisterMovementCommand toCommand() {
+            return new TreasuryUseCase.RegisterMovementCommand(
+                    es_ingreso,
+                    monto,
+                    descripcion,
+                    destino,
+                    tipo_movimiento_config_id,
+                    referencia_externa,
+                    comprobante_url,
+                    Boolean.TRUE.equals(confirmar_sin_saldo)
+            );
+        }
+    }
+
+    public record CashMovementResponse(
+            Long id,
+            Long caja_sesion_id,
+            Long user_id,
+            Boolean es_ingreso,
+            BigDecimal monto,
+            String destino,
+            String descripcion,
+            Long tipo_movimiento_config_id,
+            String tipo_movimiento_nombre,
+            String referencia_externa,
+            String comprobante_url,
+            Instant fecha_movimiento
+    ) {
+        static CashMovementResponse from(TreasuryUseCase.MovementItemView v) {
+            var m = v.movement();
+            return new CashMovementResponse(
+                    m.id(),
+                    m.cajaSesionId(),
+                    m.userId(),
+                    m.esIngreso(),
+                    m.monto(),
+                    m.destino(),
+                    m.descripcion(),
+                    m.tipoMovimientoConfigId(),
+                    v.tipoMovimientoNombre(),
+                    m.referenciaExterna(),
+                    m.comprobanteUrl(),
+                    m.fechaMovimiento()
+            );
+        }
+    }
+
+    public record CashDashboardResponse(
+            Long caja_sesion_id,
+            Long turno_id,
+            String estado,
+            Instant fecha_apertura,
+            BigDecimal saldo_inicial,
+            BigDecimal ventas_efectivo,
+            BigDecimal ventas_transferencia,
+            BigDecimal ganado_turno,
+            BigDecimal ingresos_manuales,
+            BigDecimal egresos_manuales,
+            BigDecimal total_ingresos,
+            BigDecimal total_egresos,
+            BigDecimal efectivo_teorico,
+            List<CashMovementResponse> movimientos
+    ) {
+        static CashDashboardResponse from(TreasuryUseCase.CashDashboardView d) {
+            return new CashDashboardResponse(
+                    d.session().id(),
+                    d.session().turnoId(),
+                    d.session().estado().name(),
+                    d.session().fechaApertura(),
+                    d.saldoInicial(),
+                    d.ventasEfectivo(),
+                    d.ventasTransferencia(),
+                    d.ganadoTurno(),
+                    d.ingresosManuales(),
+                    d.egresosManuales(),
+                    d.totalIngresos(),
+                    d.totalEgresos(),
+                    d.efectivoTeorico(),
+                    d.movimientos().stream().map(CashMovementResponse::from).toList()
+            );
+        }
+    }
+
+    @GetMapping("/caja-actual")
+    public ResponseEntity<CashDashboardResponse> getCurrentCash() {
+        return ResponseEntity.ok(CashDashboardResponse.from(treasuryUseCase.getCurrentCashDashboard()));
+    }
+
+    @PostMapping("/movimientos")
+    public ResponseEntity<CashMovementResponse> registerMovement(
+            @Valid @RequestBody RegisterMovementRequest request
+    ) {
+        var created = treasuryUseCase.registerMovement(request.toCommand());
+        return ResponseEntity.status(HttpStatus.CREATED).body(CashMovementResponse.from(created));
+    }
+
+    @PostMapping("/movimientos/rapido")
+    public ResponseEntity<CashMovementResponse> registerQuickMovement(
+            @Valid @RequestBody RegisterMovementRequest request
+    ) {
+        var created = treasuryUseCase.registerMovement(request.toCommand());
+        return ResponseEntity.status(HttpStatus.CREATED).body(CashMovementResponse.from(created));
+    }
+}
