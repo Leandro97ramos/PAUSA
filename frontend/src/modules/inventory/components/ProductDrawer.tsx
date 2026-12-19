@@ -83,40 +83,49 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
         margen_utilidad: Number(entry.raw) || 0,
       }));
 
-    const payload = {
-      version: product?.version,
-      motivo_cambio: 'EDICION_MANUAL',
-      identidad: {
-        codigo_barras: codigoBarras.trim(),
-        nombre: nombre.trim(),
-        descripcion: descripcion.trim() || undefined,
-        marca_config_id: marcaId,
-        categoria_config_id: categoriaId,
-        unidad_config_id: unidadId,
-        imagen_url: imagenUrl.trim() || undefined,
+    const identidad = {
+      codigo_barras: codigoBarras.trim(),
+      nombre: nombre.trim(),
+      descripcion: descripcion.trim() || undefined,
+      marca_config_id: marcaId,
+      categoria_config_id: categoriaId,
+      unidad_config_id: unidadId,
+      imagen_url: imagenUrl.trim() || undefined,
+    };
+    const finanzas = {
+      precio_costo: costoNum,
+      iva_config_id: ivaId,
+      redondeo: {
+        direccion: roundingDir,
+        unidad: roundingDir === 'NINGUNO' ? ('NINGUNA' as RoundingUnit) : roundingUnit,
       },
-      finanzas: {
-        precio_costo: costoNum,
-        iva_config_id: ivaId,
-        redondeo: {
-          direccion: roundingDir,
-          unidad: roundingDir === 'NINGUNO' ? undefined : roundingUnit,
-        },
-        listas_precios: listasPrecios,
-      },
-      logistica: {
-        stock_actual: Number(stockActual) || 0,
-        stock_minimo: Number(stockMinimo) || 0,
-        stock_ideal: Number(stockIdeal) || 0,
-        ubicacion: ubicacion.trim() || undefined,
-      },
+      listas_precios: listasPrecios,
+    };
+    const logistica = {
+      stock_actual: Number(stockActual) || 0,
+      stock_minimo: Number(stockMinimo) || 0,
+      stock_ideal: Number(stockIdeal) || 0,
+      ubicacion: ubicacion.trim() || undefined,
     };
 
     try {
       if (isEditing && product) {
-        await updateMutation.mutateAsync({ id: product.id, payload });
+        await updateMutation.mutateAsync({
+          id: product.id,
+          payload: {
+            version: product.version,
+            identidad,
+            finanzas,
+            logistica,
+            motivo_cambio_precio: 'EDICION_MANUAL',
+          },
+        });
       } else {
-        await createMutation.mutateAsync(payload);
+        await createMutation.mutateAsync({
+          identidad,
+          finanzas,
+          logistica,
+        });
       }
       onClose();
     } catch (err) {
@@ -194,16 +203,16 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                   >
                     <div className="flex justify-between font-semibold text-slate-800">
                       <span>{h.motivo ?? 'CAMBIO'}</span>
-                      <span>{new Date(h.fechaCambio).toLocaleString('es-AR')}</span>
+                      <span>{new Date(h.fecha_cambio).toLocaleString('es-AR')}</span>
                     </div>
                     <p className="mt-1 text-slate-600">
-                      Costo: {formatCurrencyARS(h.precioCostoAnterior)} →{' '}
-                      <strong>{formatCurrencyARS(h.precioCostoNuevo)}</strong>
+                      Costo: {formatCurrencyARS(h.precio_costo_anterior)} →{' '}
+                      <strong>{formatCurrencyARS(h.precio_costo_nuevo)}</strong>
                     </p>
-                    {h.precioLista1Nuevo !== null && (
+                    {h.precio_lista1_nuevo !== null && (
                       <p className="text-slate-600">
-                        Lista 1: {formatCurrencyARS(h.precioLista1Anterior ?? 0)} →{' '}
-                        <strong>{formatCurrencyARS(h.precioLista1Nuevo)}</strong>
+                        Lista 1: {formatCurrencyARS(h.precio_lista1_anterior ?? 0)} →{' '}
+                        <strong>{formatCurrencyARS(h.precio_lista1_nuevo)}</strong>
                       </p>
                     )}
                   </div>
@@ -329,7 +338,6 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     >
                       <option value="ARRIBA">Hacia Arriba</option>
                       <option value="ABAJO">Hacia Abajo</option>
-                      <option value="MAS_CERCANO">Más Cercano</option>
                       <option value="NINGUNO">Sin Redondeo</option>
                     </select>
                   </div>
@@ -342,7 +350,6 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                       >
                         <option value="DECENA">Decena ($10)</option>
-                        <option value="CINCUENTENA">Cincuentena ($50)</option>
                         <option value="CENTENA">Centena ($100)</option>
                       </select>
                     </div>

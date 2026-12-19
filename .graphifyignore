@@ -1,0 +1,8 @@
+**/node_modules/**
+**/dist/**
+**/target/**
+**/*.json
+**/*.config.js
+**/*.config.ts
+frontend/src/vite-env.d.ts
+backend/src/test/**

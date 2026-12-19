@@ -4,8 +4,14 @@ import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { BulkPriceUpdateModal } from '../components/BulkPriceUpdateModal';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { StockAlerts } from '../components/StockAlerts';
-import { useInventoryList, useToggleProductVisibility } from '../hooks/useInventory';
-import type { ProductItem } from '../types/inventory.types';
+import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
+import type { ProductItem, StockStatus } from '../types/inventory.types';
+
+function resolveStockStatus(item: ProductItem): StockStatus {
+  if (item.stock_actual <= 0) return 'SIN_STOCK';
+  if (item.stock_critico) return 'CRITICO';
+  return 'NORMAL';
+}
 
 export function InventoryPage() {
   const [search, setSearch] = useState('');
@@ -20,9 +26,18 @@ export function InventoryPage() {
     criticalOnly,
     includeHidden
   );
-  const toggleVisibility = useToggleProductVisibility();
+  const deactivateProduct = useDeactivateProduct();
 
   const items = data?.items ?? [];
+  const selectedProducts = items.filter((item) => selectedIds.includes(item.id));
+  const valorizacionTotalStock = items.reduce(
+    (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
+    0
+  );
+  const cantidadCriticos = items.filter(
+    (item) => item.stock_critico && item.stock_actual > 0
+  ).length;
+  const cantidadSinStock = items.filter((item) => item.stock_actual <= 0).length;
 
   const toggleSelection = (id: number) => {
     setSelectedIds((prev) =>
@@ -80,19 +95,19 @@ export function InventoryPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-medium text-slate-500">Valorización Total de Stock</span>
           <p className="mt-1 text-xl font-bold text-slate-900">
-            {formatCurrencyARS(data?.valorizacion_total_stock ?? 0)}
+            {formatCurrencyARS(valorizacionTotalStock)}
           </p>
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
           <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
           <p className="mt-1 text-xl font-bold text-amber-900">
-            {data?.cantidad_criticos ?? 0} artículos
+            {cantidadCriticos} artículos
           </p>
         </div>
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
           <span className="text-xs font-medium text-rose-800">Sin Stock</span>
           <p className="mt-1 text-xl font-bold text-rose-900">
-            {data?.cantidad_sin_stock ?? 0} artículos
+            {cantidadSinStock} artículos
           </p>
         </div>
       </div>
@@ -192,22 +207,21 @@ export function InventoryPage() {
                     <td className="p-3 font-semibold text-slate-800">{item.stock_actual}</td>
                     <td className="p-3">
                       <StockAlerts
-                        status={item.stock_status}
+                        status={resolveStockStatus(item)}
                         stockActual={item.stock_actual}
                         stockIdeal={item.stock_ideal}
                       />
                     </td>
                     <td className="p-3 text-xs text-slate-600">
-                      {item.dias_desde_ultimo_cambio} días
+                      {item.dias_desde_cambio_precio} días
                     </td>
                     <td className="p-3 text-right">
                       <button
                         type="button"
-                        onClick={() =>
-                          toggleVisibility.mutate({ id: item.id, visible: !item.visible })
-                        }
-                        title={item.visible ? 'Desactivar (baja lógica)' : 'Reactivar'}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                        disabled={!item.visible || deactivateProduct.isPending}
+                        onClick={() => deactivateProduct.mutate(item.id)}
+                        title={item.visible ? 'Desactivar (baja lógica)' : 'Producto desactivado'}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {item.visible ? (
                           <Eye className="h-4 w-4 text-emerald-700" />
@@ -230,7 +244,7 @@ export function InventoryPage() {
 
       {showBulkModal && (
         <BulkPriceUpdateModal
-          selectedIds={selectedIds}
+          selectedProducts={selectedProducts}
           onClose={() => {
             setShowBulkModal(false);
             setSelectedIds([]);

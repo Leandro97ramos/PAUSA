@@ -1,36 +1,50 @@
 import { apiGet, apiPatch, apiPost, apiPut } from '../../../shared/services/apiClient';
 import type {
-  BulkPricePreviewItem,
   BulkPriceUpdatePayload,
-  InventoryOverviewResponse,
+  BulkPriceUpdateResult,
+  CreateProductPayload,
+  PagedProductsResponse,
   PriceHistoryItem,
   ProductItem,
-  ProductMutationPayload,
+  UpdateProductPayload,
 } from '../types/inventory.types';
 
 export const inventoryService = {
-  listProducts: (params: { q?: string; criticalOnly?: boolean; includeHidden?: boolean }) => {
+  listProducts: (params: {
+    q?: string;
+    categoriaId?: number;
+    marcaId?: number;
+    soloStockCritico?: boolean;
+    includeHidden?: boolean;
+    page?: number;
+    size?: number;
+  }) => {
     const search = new URLSearchParams();
     if (params.q) search.set('q', params.q);
-    if (params.criticalOnly) search.set('criticalOnly', 'true');
+    if (params.categoriaId !== undefined) search.set('categoriaId', String(params.categoriaId));
+    if (params.marcaId !== undefined) search.set('marcaId', String(params.marcaId));
+    if (params.soloStockCritico) search.set('soloStockCritico', 'true');
     if (params.includeHidden) search.set('includeHidden', 'true');
-    return apiGet<InventoryOverviewResponse>(`/api/v1/products?${search.toString()}`);
+    if (params.page !== undefined) search.set('page', String(params.page));
+    if (params.size !== undefined) search.set('size', String(params.size));
+    const qs = search.toString();
+    return apiGet<PagedProductsResponse>(qs ? `/api/v1/products?${qs}` : '/api/v1/products');
   },
 
   getProduct: (id: number) => apiGet<ProductItem>(`/api/v1/products/${id}`),
 
   getPriceHistory: (id: number) =>
-    apiGet<PriceHistoryItem[]>(`/api/v1/products/${id}/price-history`),
+    apiGet<PriceHistoryItem[]>(`/api/v1/products/${id}/historico-precios`),
 
-  createProduct: (payload: ProductMutationPayload) =>
+  createProduct: (payload: CreateProductPayload) =>
     apiPost<ProductItem>('/api/v1/products', payload),
 
-  updateProduct: (id: number, payload: ProductMutationPayload) =>
+  updateProduct: (id: number, payload: UpdateProductPayload) =>
     apiPut<ProductItem>(`/api/v1/products/${id}`, payload),
 
-  setVisibility: (id: number, visible: boolean) =>
-    apiPatch<ProductItem>(`/api/v1/products/${id}/visibility`, { visible }),
+  deactivateProduct: (id: number) =>
+    apiPatch<ProductItem>(`/api/v1/products/${id}/deactivate`),
 
   bulkPriceUpdate: (payload: BulkPriceUpdatePayload) =>
-    apiPost<BulkPricePreviewItem[]>('/api/v1/products/bulk-price-update', payload),
+    apiPost<BulkPriceUpdateResult>('/api/v1/products/precios/masivo', payload),
 };

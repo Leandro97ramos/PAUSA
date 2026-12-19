@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { Percent, X } from 'lucide-react';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
-import { useBulkPriceUpdate } from '../hooks/useInventory';
+import { computeClientPreviewPrice, useBulkPriceUpdate } from '../hooks/useInventory';
 import type {
   BulkPricePreviewItem,
+  BulkPriceUpdatePayload,
+  ProductItem,
   RoundingDirection,
   RoundingUnit,
 } from '../types/inventory.types';
 
 interface BulkPriceUpdateModalProps {
-  selectedIds: number[];
+  selectedProducts: ProductItem[];
   onClose: () => void;
 }
 
-export function BulkPriceUpdateModal({ selectedIds, onClose }: BulkPriceUpdateModalProps) {
+export function BulkPriceUpdateModal({ selectedProducts, onClose }: BulkPriceUpdateModalProps) {
   const [percentage, setPercentage] = useState('10');
   const [direction, setDirection] = useState<RoundingDirection>('ARRIBA');
   const [unit, setUnit] = useState<RoundingUnit>('DECENA');
@@ -23,29 +25,40 @@ export function BulkPriceUpdateModal({ selectedIds, onClose }: BulkPriceUpdateMo
 
   const mutation = useBulkPriceUpdate();
 
-  const buildPayload = (previewOnly: boolean) => ({
-    product_ids: selectedIds,
-    percentage_increase: Number(percentage) || 0,
-    direccion: direction,
-    unidad: direction === 'NINGUNO' ? undefined : unit,
+  const effectiveUnit: RoundingUnit = direction === 'NINGUNO' ? 'NINGUNA' : unit;
+
+  const buildPayload = (): BulkPriceUpdatePayload => ({
+    porcentaje: Number(percentage) || 0,
+    product_ids: selectedProducts.map((p) => p.id),
+    redondeo: {
+      direccion: direction,
+      unidad: effectiveUnit,
+    },
     motivo: motivo.trim() || 'AUMENTO_MASIVO_PORCENTAJE',
-    preview_only: previewOnly,
   });
 
-  const handlePreview = async () => {
+  const handlePreview = () => {
     setError(null);
-    try {
-      const items = await mutation.mutateAsync(buildPayload(true));
-      setPreview(items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al calcular previsualización');
-    }
+    const pct = Number(percentage) || 0;
+    const items = selectedProducts.map((p) => {
+      const newCost = Math.round(p.precio_costo * (1 + pct / 100) * 100) / 100;
+      const list1Margin =
+        p.listas_precios.find((l) => l.nro_lista === 1)?.margen_utilidad ?? 0;
+      const lista1Nuevo = computeClientPreviewPrice(newCost, list1Margin, direction, effectiveUnit);
+      return {
+        productId: p.id,
+        nombre: p.nombre,
+        lista1Anterior: p.precio_lista_1,
+        lista1Nuevo,
+      };
+    });
+    setPreview(items);
   };
 
   const handleConfirm = async () => {
     setError(null);
     try {
-      await mutation.mutateAsync(buildPayload(false));
+      await mutation.mutateAsync(buildPayload());
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al aplicar aumento masivo');
@@ -59,7 +72,7 @@ export function BulkPriceUpdateModal({ selectedIds, onClose }: BulkPriceUpdateMo
           <div className="flex items-center gap-2">
             <Percent className="h-5 w-5 text-emerald-700" />
             <h2 className="text-lg font-bold text-slate-900">
-              Aumento Masivo ({selectedIds.length} productos)
+              Aumento Masivo ({selectedProducts.length} productos)
             </h2>
           </div>
           <button
@@ -104,7 +117,6 @@ export function BulkPriceUpdateModal({ selectedIds, onClose }: BulkPriceUpdateMo
               >
                 <option value="ARRIBA">Hacia Arriba</option>
                 <option value="ABAJO">Hacia Abajo</option>
-                <option value="MAS_CERCANO">Más Cercano</option>
                 <option value="NINGUNO">Sin Redondeo</option>
               </select>
             </div>
@@ -120,7 +132,6 @@ export function BulkPriceUpdateModal({ selectedIds, onClose }: BulkPriceUpdateMo
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
                   <option value="DECENA">Decena ($10)</option>
-                  <option value="CINCUENTENA">Cincuentena ($50)</option>
                   <option value="CENTENA">Centena ($100)</option>
                 </select>
               </div>
