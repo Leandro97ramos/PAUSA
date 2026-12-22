@@ -105,8 +105,26 @@ public class SalePersistenceAdapter implements
             int page,
             int size
     ) {
+        boolean filterTurno = turnoId != null;
+        Long safeTurnoId = filterTurno ? turnoId : -1L;
+        boolean filterEstado = estado != null && !estado.isBlank();
+        String safeEstado = filterEstado ? estado.trim().toUpperCase(Locale.ROOT) : "";
+        boolean filterDesde = desde != null;
+        Instant safeDesde = filterDesde ? desde : Instant.EPOCH;
+        boolean filterHasta = hasta != null;
+        Instant safeHasta = filterHasta ? hasta : Instant.EPOCH;
+
         Page<SaleEntity> result = saleRepository.search(
-                companyId, turnoId, estado, desde, hasta, PageRequest.of(page, size)
+                companyId,
+                filterTurno,
+                safeTurnoId,
+                filterEstado,
+                safeEstado,
+                filterDesde,
+                safeDesde,
+                filterHasta,
+                safeHasta,
+                PageRequest.of(page, size)
         );
         return new SalesQueryUseCase.PagedSales(
                 result.getContent().stream().map(this::toSaleDomain).toList(),
@@ -135,7 +153,9 @@ public class SalePersistenceAdapter implements
 
     @Override
     public List<QuickSalePending> findByCompanyAndOptionalStatus(Long companyId, String estado) {
-        return quickSaleRepository.findByCompanyAndOptionalStatus(companyId, estado).stream()
+        boolean filterEstado = estado != null && !estado.isBlank();
+        String safeEstado = filterEstado ? estado.trim().toUpperCase(Locale.ROOT) : "";
+        return quickSaleRepository.findByCompanyAndOptionalStatus(companyId, filterEstado, safeEstado).stream()
                 .map(this::toQuickSaleDomain)
                 .toList();
     }
