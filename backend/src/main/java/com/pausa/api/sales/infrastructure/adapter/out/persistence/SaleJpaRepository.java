@@ -17,17 +17,21 @@ public interface SaleJpaRepository extends JpaRepository<SaleEntity, Long> {
     @Query("""
             SELECT s FROM SaleEntity s
             WHERE s.companyId = :companyId
-              AND (:turnoId IS NULL OR s.turnoId = :turnoId)
-              AND (:estado IS NULL OR :estado = '' OR UPPER(s.estado) = UPPER(:estado))
-              AND (:desde IS NULL OR s.fecha >= :desde)
-              AND (:hasta IS NULL OR s.fecha <= :hasta)
+              AND (:filterTurno = FALSE OR s.turnoId = :turnoId)
+              AND (:filterEstado = FALSE OR UPPER(s.estado) = :estado)
+              AND (:filterDesde = FALSE OR s.fecha >= :desde)
+              AND (:filterHasta = FALSE OR s.fecha <= :hasta)
             ORDER BY s.fecha DESC
             """)
     Page<SaleEntity> search(
             @Param("companyId") Long companyId,
+            @Param("filterTurno") boolean filterTurno,
             @Param("turnoId") Long turnoId,
+            @Param("filterEstado") boolean filterEstado,
             @Param("estado") String estado,
+            @Param("filterDesde") boolean filterDesde,
             @Param("desde") Instant desde,
+            @Param("filterHasta") boolean filterHasta,
             @Param("hasta") Instant hasta,
             Pageable pageable
     );

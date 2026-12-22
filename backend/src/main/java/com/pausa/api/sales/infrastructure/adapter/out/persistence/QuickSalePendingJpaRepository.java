@@ -25,11 +25,12 @@ public interface QuickSalePendingJpaRepository extends JpaRepository<QuickSalePe
             JOIN FETCH q.detalleVenta dv
             JOIN FETCH dv.venta v
             WHERE v.companyId = :companyId
-              AND (:estado IS NULL OR UPPER(q.estado) = UPPER(:estado))
+              AND (:filterEstado = FALSE OR UPPER(q.estado) = :estado)
             ORDER BY v.fecha DESC, q.id DESC
             """)
     List<QuickSalePendingEntity> findByCompanyAndOptionalStatus(
             @Param("companyId") Long companyId,
+            @Param("filterEstado") boolean filterEstado,
             @Param("estado") String estado
     );
 

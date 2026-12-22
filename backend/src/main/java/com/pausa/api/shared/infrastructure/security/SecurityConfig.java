@@ -1,5 +1,6 @@
 package com.pausa.api.shared.infrastructure.security;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -76,7 +77,8 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/health", "/api/v1/auth/login").permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
+                        .requestMatchers("/api/v1/health", "/api/v1/auth/login", "/error").permitAll()
                         .requestMatchers("/api/v1/reportes/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

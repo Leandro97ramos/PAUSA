@@ -26,13 +26,15 @@ public interface SafeBoxWithdrawalJpaRepository extends JpaRepository<SafeBoxWit
             SELECT r FROM SafeBoxWithdrawalEntity r, CashSessionEntity cs
             WHERE cs.id = r.cajaSesionId
               AND cs.companyId = :companyId
-              AND (:syncStatus IS NULL OR UPPER(r.syncStatus) = UPPER(:syncStatus))
-              AND (:cajaSesionId IS NULL OR r.cajaSesionId = :cajaSesionId)
+              AND (:filterStatus = FALSE OR UPPER(r.syncStatus) = :syncStatus)
+              AND (:filterSesion = FALSE OR r.cajaSesionId = :cajaSesionId)
             ORDER BY r.fechaRetiro DESC, r.id DESC
             """)
     List<SafeBoxWithdrawalEntity> findByCompany(
             @Param("companyId") Long companyId,
+            @Param("filterStatus") boolean filterStatus,
             @Param("syncStatus") String syncStatus,
+            @Param("filterSesion") boolean filterSesion,
             @Param("cajaSesionId") Long cajaSesionId
     );
 

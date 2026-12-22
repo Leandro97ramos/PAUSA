@@ -9,8 +9,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 public class InventoryPersistenceAdapter implements
@@ -134,17 +138,27 @@ public class InventoryPersistenceAdapter implements
         entity.setUltimaVentaAt(product.ultimaVentaAt());
         entity.setUpdatedAt(product.updatedAt());
 
-        entity.getListasPrecios().clear();
+        Map<Integer, ProductPriceEntity> existingByLista = new HashMap<>();
+        for (ProductPriceEntity existing : entity.getListasPrecios()) {
+            existingByLista.put(existing.getNroLista(), existing);
+        }
+
+        Set<Integer> incomingListas = new HashSet<>();
         if (product.listasPrecios() != null) {
             for (ProductPrice price : product.listasPrecios()) {
-                ProductPriceEntity pe = new ProductPriceEntity();
-                pe.setProducto(entity);
-                pe.setNroLista(price.nroLista());
+                incomingListas.add(price.nroLista());
+                ProductPriceEntity pe = existingByLista.get(price.nroLista());
+                if (pe == null) {
+                    pe = new ProductPriceEntity();
+                    pe.setProducto(entity);
+                    pe.setNroLista(price.nroLista());
+                    entity.getListasPrecios().add(pe);
+                }
                 pe.setMargenUtilidad(price.margenUtilidad());
                 pe.setPrecioFinal(price.precioFinal());
-                entity.getListasPrecios().add(pe);
             }
         }
+        entity.getListasPrecios().removeIf(existing -> !incomingListas.contains(existing.getNroLista()));
 
         ProductEntity saved = productRepository.saveAndFlush(entity);
         return toProductDomain(saved);

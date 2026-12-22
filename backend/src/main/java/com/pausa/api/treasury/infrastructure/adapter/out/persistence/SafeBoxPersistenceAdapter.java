@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Component
@@ -52,7 +53,17 @@ public class SafeBoxPersistenceAdapter implements SafeBoxWithdrawalRepositoryPor
 
     @Override
     public List<SafeBoxWithdrawal> findByCompany(Long companyId, String syncStatus, Long cajaSesionId) {
-        return withdrawalRepository.findByCompany(companyId, syncStatus, cajaSesionId).stream()
+        boolean filterStatus = syncStatus != null && !syncStatus.isBlank();
+        String safeStatus = filterStatus ? syncStatus.trim().toUpperCase(Locale.ROOT) : "";
+        boolean filterSesion = cajaSesionId != null;
+        Long safeSesionId = filterSesion ? cajaSesionId : -1L;
+        return withdrawalRepository.findByCompany(
+                companyId,
+                filterStatus,
+                safeStatus,
+                filterSesion,
+                safeSesionId
+        ).stream()
                 .map(this::toDomain)
                 .toList();
     }
