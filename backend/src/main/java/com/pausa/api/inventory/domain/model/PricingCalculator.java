@@ -33,6 +33,30 @@ public final class PricingCalculator {
         return applyRounding(rawPrice, roundingRule);
     }
 
+    /**
+     * Cálculo inverso de margen de utilidad a partir de costo y precio final:
+     * margen_utilidad = ((precio_final / precio_costo) - 1) * 100
+     */
+    public static BigDecimal calculateMarginFromFinalPrice(
+            BigDecimal precioCosto,
+            BigDecimal precioFinal
+    ) {
+        if (precioCosto == null || precioCosto.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "El precio de costo debe ser mayor a 0 para calcular el margen de utilidad"
+            );
+        }
+        if (precioFinal == null || precioFinal.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("El precio final no puede ser negativo");
+        }
+
+        return precioFinal
+                .divide(precioCosto, 8, RoundingMode.HALF_UP)
+                .subtract(BigDecimal.ONE)
+                .multiply(HUNDRED)
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
     public static BigDecimal applyPercentageAdjustment(BigDecimal baseAmount, BigDecimal percentage) {
         if (baseAmount == null || percentage == null) {
             throw new IllegalArgumentException("Monto base y porcentaje son obligatorios");

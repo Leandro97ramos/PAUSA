@@ -1,0 +1,922 @@
+{
+  "backend/mvnw": {
+    "mtime": 1757348468.0,
+    "ast_hash": "ab50dd89da7da2346b28003352eeeeeb",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/PausaApplication.java": {
+    "mtime": 1797481958.2597108,
+    "ast_hash": "564e1ef10355255c35473775fb74bd42",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/auth/application/service/AuthService.java": {
+    "mtime": 1797483215.4420335,
+    "ast_hash": "000a17ec251b52c9d042af021c30a4e4",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/auth/domain/model/UserAccount.java": {
+    "mtime": 1797483214.9524193,
+    "ast_hash": "6fd2c2d8f2c143c1a188f9e3e702e915",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/auth/domain/port/in/AuthUseCase.java": {
+    "mtime": 1797483215.2730258,
+    "ast_hash": "bd724ae97be92adb8a2a9416d43a86f7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/auth/infrastructure/adapter/in/web/AuthController.java": {
+    "mtime": 1797483216.355626,
+    "ast_hash": "507360eebe934cd6c93d666ac8ef53a5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/auth/infrastructure/config/DevAdminPasswordInitializer.java": {
+    "mtime": 1797483216.1775532,
+    "ast_hash": "a1e86cb22d30f79ee06c3ba2e6c82d20",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/application/service/ConfigService.java": {
+    "mtime": 1797917288.333085,
+    "ast_hash": "504681be4c5b24dab3498dde5ddd90d8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/exception/ConfigValidationException.java": {
+    "mtime": 1797482394.886211,
+    "ast_hash": "148554d8ac3815adffa3a526d07471f0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/model/ConfigDetail.java": {
+    "mtime": 1797482759.6827989,
+    "ast_hash": "6034ebf1899a2fd9281375add3b9756a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/model/ConfigHeader.java": {
+    "mtime": 1797482759.5321977,
+    "ast_hash": "0bc6bdf488ada1da687f84a1a53431fa",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/port/in/GetCatalogueQuery.java": {
+    "mtime": 1797482759.8523054,
+    "ast_hash": "4f2edf49e34311da62a0ff676eee7499",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/port/in/ListConfigHeadersQuery.java": {
+    "mtime": 1797482395.2307124,
+    "ast_hash": "b1c9d8c827675bed78ed6486374610b9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/domain/port/in/ManageConfigDetailUseCase.java": {
+    "mtime": 1797482395.390768,
+    "ast_hash": "93d13cab755ac9e289103df41f08abb1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/config/infrastructure/adapter/in/web/ConfigController.java": {
+    "mtime": 1797482760.898423,
+    "ast_hash": "88ebf082f5304266b1255dd33778a845",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/application/service/ContactsService.java": {
+    "mtime": 1797917922.877027,
+    "ast_hash": "4ba60f72b11a1814008f2c6fc0ac4434",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/exception/ContactsValidationException.java": {
+    "mtime": 1797917288.4322076,
+    "ast_hash": "40f44ebe9480041b1487f2e72dc191e7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/model/AccountMovement.java": {
+    "mtime": 1797917288.4947002,
+    "ast_hash": "c2a1dc48c4e4ea6e1b3c5a9a1994dcd5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/model/Customer.java": {
+    "mtime": 1797917288.4706037,
+    "ast_hash": "4df1ae262a61483d89b9ea0d08497127",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/model/Supplier.java": {
+    "mtime": 1797917288.4530985,
+    "ast_hash": "6dd6aec8f5f06eecafbd85e892f06fd3",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/port/in/ManageCustomersUseCase.java": {
+    "mtime": 1797917922.8267817,
+    "ast_hash": "5a74a24b503281bce7da06e25975914c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/domain/port/in/ManageSuppliersUseCase.java": {
+    "mtime": 1797917922.8060203,
+    "ast_hash": "ba51ee0f4d2889cb55f405ce484ae8f9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/infrastructure/adapter/in/web/CustomerController.java": {
+    "mtime": 1797917922.9362137,
+    "ast_hash": "46c2b955b4cb5ff11cdc0fcaf2d7cbe6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/contacts/infrastructure/adapter/in/web/SupplierController.java": {
+    "mtime": 1797917922.914509,
+    "ast_hash": "b5e2fe19fe732a84dd1c90d8c6204467",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/application/service/InventoryService.java": {
+    "mtime": 1797482516.6010592,
+    "ast_hash": "24c8349a333b2ab5407f0c8ed80b62bf",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/Element.java": {
+    "mtime": 1797482774.4190228,
+    "ast_hash": "3637b80171f2031080d0d65c987797b2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/PriceHistoryEntry.java": {
+    "mtime": 1797482485.7134235,
+    "ast_hash": "c5ff1bd03016c09f5125200226ff9d33",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/PricingCalculator.java": {
+    "mtime": 1797482485.0862992,
+    "ast_hash": "7f0e7aaaa51b8be1793374ffa6c38cda",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/Product.java": {
+    "mtime": 1797482774.75522,
+    "ast_hash": "5ec82fccc9e34c39ee7db3a4bb0fa734",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/ProductPrice.java": {
+    "mtime": 1797482774.5819542,
+    "ast_hash": "f31f96016f600752b27a86aba4d66f4d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/model/RoundingRule.java": {
+    "mtime": 1797482484.9177225,
+    "ast_hash": "cdefcfed2dfebe895027fe1e528677c6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/port/in/BulkPriceUpdateUseCase.java": {
+    "mtime": 1797482775.0818055,
+    "ast_hash": "349a7a07ee86733b71ad0e4ca431a549",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/port/in/GetPriceHistoryQuery.java": {
+    "mtime": 1797482496.8335707,
+    "ast_hash": "1917e8899cd5a318e92cd03f3ff2104b",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/port/in/ManageProductUseCase.java": {
+    "mtime": 1797482774.921293,
+    "ast_hash": "b348ed6ac955f9271e9055f5b9e4e877",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/domain/port/in/SearchProductsQuery.java": {
+    "mtime": 1797482496.507598,
+    "ast_hash": "9a69c4b6d8f2846ea98dca0277c208ef",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/inventory/infrastructure/adapter/in/web/ProductController.java": {
+    "mtime": 1797482805.1283662,
+    "ast_hash": "6bfba435b1dff43ee2b4e27773933137",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/application/service/AnalyticsService.java": {
+    "mtime": 1797917824.963827,
+    "ast_hash": "a34999426d952552bb520a3a08df832c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/domain/model/SalesSummaryReport.java": {
+    "mtime": 1797917824.826773,
+    "ast_hash": "253308b86a40cd3f87d3874333132417",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/domain/model/StockValuationReport.java": {
+    "mtime": 1797917824.8535318,
+    "ast_hash": "1ebfa00d3719b0a37f315a6194d5f599",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/domain/model/TopProductRankingItem.java": {
+    "mtime": 1797917824.883934,
+    "ast_hash": "f857f7e5b25d71a3dee010efc9571e2e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/domain/port/in/ReportsQueryUseCase.java": {
+    "mtime": 1797917824.9107614,
+    "ast_hash": "82f28ea18828b1467334a7fb2aaca999",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/reports/infrastructure/adapter/in/web/ReportController.java": {
+    "mtime": 1797917825.0192559,
+    "ast_hash": "1ddbeb2a9d98a5e4741de5a2dfd144e8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/application/service/SaleService.java": {
+    "mtime": 1797485177.7166886,
+    "ast_hash": "224ce4372c99e0b682648f29ef5ad3ee",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/exception/SaleValidationException.java": {
+    "mtime": 1797484425.7932038,
+    "ast_hash": "e26e6a857dbfe6152af9477cfcaa2674",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/PaymentAllocationCalculator.java": {
+    "mtime": 1797484426.531612,
+    "ast_hash": "107b8b3f2a3773b220c608515568d9bf",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/QuickSaleImputation.java": {
+    "mtime": 1797484426.7072985,
+    "ast_hash": "7cd52af184deb01039d601178b052822",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/QuickSalePending.java": {
+    "mtime": 1797484426.8931527,
+    "ast_hash": "97c5d429ea006f979fd8465d70ae8850",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/Sale.java": {
+    "mtime": 1797484426.3443012,
+    "ast_hash": "ac2891398de3e05d5a7097fd4fd15dce",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/SaleItem.java": {
+    "mtime": 1797484425.978758,
+    "ast_hash": "46ee19b0ad921082d374c7788a5f1d70",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/SalePayment.java": {
+    "mtime": 1797484426.1632051,
+    "ast_hash": "667be469654162d8c5b2f414030fbcb0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/SaleReturn.java": {
+    "mtime": 1797484427.2622929,
+    "ast_hash": "6decd0077ee173e897144683425595b1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/model/SaleReturnItem.java": {
+    "mtime": 1797484427.0785472,
+    "ast_hash": "06fdd4f786a1571caf744c87eafdc0cd",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/port/in/ProcessSaleUseCase.java": {
+    "mtime": 1797484457.3025653,
+    "ast_hash": "4c81be2c9d94b32d6f274e9883b3fa53",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/port/in/ReconcileQuickSaleUseCase.java": {
+    "mtime": 1797484457.6375647,
+    "ast_hash": "132f907797de161108866cbeb85c867a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/port/in/ReturnSaleUseCase.java": {
+    "mtime": 1797484457.8109155,
+    "ast_hash": "5b650ed64f553a0ba7b7d68cf6eb7d28",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/domain/port/in/SalesQueryUseCase.java": {
+    "mtime": 1797484457.4582567,
+    "ast_hash": "7a7d3fef2e87a1675e9686bc8afe81f7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/sales/infrastructure/adapter/in/web/SaleController.java": {
+    "mtime": 1797484649.8150654,
+    "ast_hash": "11b29288cd6dd1fa21ca1535390bc117",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/domain/exception/ConflictException.java": {
+    "mtime": 1797482384.230055,
+    "ast_hash": "a569260e115d511ea03e5db9018cb7f4",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/domain/exception/DomainException.java": {
+    "mtime": 1797481958.5074377,
+    "ast_hash": "fea9e473b553e281ccde23d2570ba145",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/domain/exception/ForbiddenOperationException.java": {
+    "mtime": 1797483168.7081654,
+    "ast_hash": "4e820a10be11749ff168890f1e5b7982",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/domain/exception/ResourceNotFoundException.java": {
+    "mtime": 1797482384.053198,
+    "ast_hash": "ef28d081f2a3524cdaa225c77c5adf15",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/domain/exception/UnauthorizedException.java": {
+    "mtime": 1797483168.5341372,
+    "ast_hash": "c392dd9d6644f90e4ac993ea3a077a8f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/adapter/in/web/ApiError.java": {
+    "mtime": 1797481958.4256444,
+    "ast_hash": "f6d9676b5b8dd1f3a15a56cc690417ef",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/adapter/in/web/GlobalExceptionHandler.java": {
+    "mtime": 1797483168.8840017,
+    "ast_hash": "50055d19cd6953010a96405580c0e01f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/adapter/in/web/HealthController.java": {
+    "mtime": 1797481958.8489609,
+    "ast_hash": "333a2f3c0b993cea8a9df1ca2241d776",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/AuthenticatedUser.java": {
+    "mtime": 1797483138.0561068,
+    "ast_hash": "34453a96c0bf512576a221dfb43bc405",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/JwtAuthenticationFilter.java": {
+    "mtime": 1797481973.2912357,
+    "ast_hash": "a1b5b9064779da24f1ec36b8eb14f8d0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/JwtProperties.java": {
+    "mtime": 1797481972.962211,
+    "ast_hash": "a27968c629fbfe2215e438425cb9edbc",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/JwtService.java": {
+    "mtime": 1797483138.208156,
+    "ast_hash": "f3e5ab7c1ca822ad90b3a0dd8223e6d3",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/SecurityConfig.java": {
+    "mtime": 1797917824.797302,
+    "ast_hash": "34a3de0fd292af7229ecd29050533e2c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/SecurityContextHelper.java": {
+    "mtime": 1797482584.2556636,
+    "ast_hash": "2d90d74ccefa5fe1080877cbbbfe7468",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shared/infrastructure/security/SpringSecurityCurrentUserAdapter.java": {
+    "mtime": 1797483138.5673966,
+    "ast_hash": "364fae3713307b5d960e7a9048f35e49",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/application/service/ActiveShiftQueryService.java": {
+    "mtime": 1797483344.180633,
+    "ast_hash": "2794845ed8722cbcf4dfa712daf0c551",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/application/service/ShiftManagementService.java": {
+    "mtime": 1797483344.3612778,
+    "ast_hash": "0b21ab8ca0b30e0fcf9eaa79f9775f7a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/domain/exception/ShiftValidationException.java": {
+    "mtime": 1797483344.0250819,
+    "ast_hash": "6613b03fe5cd104a1caf8eed4422da5d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/domain/model/Shift.java": {
+    "mtime": 1797483280.9906507,
+    "ast_hash": "f648f34a0ed4e3b8979f87aaf3fcd63d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/domain/port/in/ManageShiftUseCase.java": {
+    "mtime": 1797483281.8276002,
+    "ast_hash": "5d078c0dc5cfac19157db2f6b6996bea",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/shifts/infrastructure/adapter/in/web/ShiftController.java": {
+    "mtime": 1797483345.245728,
+    "ast_hash": "7b9fc517a376bbe90432956331fcd500",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/application/service/SafeBoxService.java": {
+    "mtime": 1797917533.182756,
+    "ast_hash": "01513c541398c9e23c1d3ea81c2fe460",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/application/service/TreasuryService.java": {
+    "mtime": 1797917674.4024198,
+    "ast_hash": "5987dcbdfb74366b8e3de28eb3bd1416",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/exception/InsufficientTheoreticalCashWarningException.java": {
+    "mtime": 1797483424.9768453,
+    "ast_hash": "ea975e772afdb0e48e5b943b8cdd205c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/model/CashMovement.java": {
+    "mtime": 1797483424.4312024,
+    "ast_hash": "48ad5a4226e3691bcbaf4c1df12892b5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/model/CashSession.java": {
+    "mtime": 1797483424.046827,
+    "ast_hash": "b40a9aa1128d37d6c908d23deb70422b",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/model/SafeBoxWithdrawal.java": {
+    "mtime": 1797917533.0878322,
+    "ast_hash": "4d5ad14fe70d4e64bb9003e1150bc0a0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/model/TheoreticalCashCalculator.java": {
+    "mtime": 1797483424.7034476,
+    "ast_hash": "7799030540dcaefb2dae9a7299232aa7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/port/in/SafeBoxUseCase.java": {
+    "mtime": 1797917533.108543,
+    "ast_hash": "9158beb7cf40748ba332945ddd48c980",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/domain/port/in/TreasuryUseCase.java": {
+    "mtime": 1797917674.3845992,
+    "ast_hash": "0e5c62e6cd0598ef4a70b3d4ff986165",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/infrastructure/adapter/in/web/SafeBoxController.java": {
+    "mtime": 1797917639.3413172,
+    "ast_hash": "4449fe0e998dc2dea0cf64cedc5cdf44",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/infrastructure/adapter/in/web/TreasuryController.java": {
+    "mtime": 1797917674.4287286,
+    "ast_hash": "d9955f9a24de4a671046e46c5aaeaced",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/com/pausa/api/treasury/infrastructure/scheduler/SafeBoxSyncScheduler.java": {
+    "mtime": 1797917639.3170383,
+    "ast_hash": "eb239ecf2a4bb7f54aa787263641a887",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V1__init_schema.sql": {
+    "mtime": 1797480823.6660604,
+    "ast_hash": "fc444c818931a8a9b70542b4d55396be",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V2__seed_minimo.sql": {
+    "mtime": 1797480998.0739143,
+    "ast_hash": "5090c6cb630532712f6c8b4bd20278d5",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/V1__init_schema_v2.sql": {
+    "mtime": 1797480823.6660604,
+    "ast_hash": "fc444c818931a8a9b70542b4d55396be",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/V2__seed_minimo.sql": {
+    "mtime": 1797480998.0739143,
+    "ast_hash": "5090c6cb630532712f6c8b4bd20278d5",
+    "semantic_hash": ""
+  },
+  "frontend/src/App.tsx": {
+    "mtime": 1797483828.8576243,
+    "ast_hash": "bb5e625c0c2eca86e9258ae561b44f8f",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/AppLayout.tsx": {
+    "mtime": 1797918410.1955526,
+    "ast_hash": "a249fe599c6143d38d6f85c579a60140",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/AppRouter.tsx": {
+    "mtime": 1797918410.1481087,
+    "ast_hash": "16f9ca115fb0c57aae4df3134d523a6e",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/AuthContext.tsx": {
+    "mtime": 1797483608.085487,
+    "ast_hash": "fce404ab327c62fbbea4cbbdff6b071f",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/LoginPage.tsx": {
+    "mtime": 1797483608.3596983,
+    "ast_hash": "96aa4162b851c8fa9d31f546c3b88f33",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/ShiftContext.tsx": {
+    "mtime": 1797485090.6978269,
+    "ast_hash": "01f64cadb935e5ef3aa377b1da7023bb",
+    "semantic_hash": ""
+  },
+  "frontend/src/main.tsx": {
+    "mtime": 1797482045.1884835,
+    "ast_hash": "ebe247e4a3ffc5f0b6c24b495d505aad",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/components/CustomerFormModal.tsx": {
+    "mtime": 1797918040.382821,
+    "ast_hash": "e5e826e898cda94c61ba5ec2925aa094",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/components/CustomerLedgerDrawer.tsx": {
+    "mtime": 1797918164.9827518,
+    "ast_hash": "1cc177b230126a2b7d49a13e30d4814b",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/components/SupplierFormModal.tsx": {
+    "mtime": 1797918040.4135487,
+    "ast_hash": "c1d96d3a8dd82a24e4b8f4491e336d71",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/components/WhatsAppButton.tsx": {
+    "mtime": 1797918040.3648098,
+    "ast_hash": "7b33fa42043f62fda5ea1016af431742",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/hooks/useContacts.ts": {
+    "mtime": 1797918040.3416615,
+    "ast_hash": "407a058cf9aa2640d80c06276afdcc98",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/pages/ContactsPage.tsx": {
+    "mtime": 1797918165.0021613,
+    "ast_hash": "62c460d02bb5b12556dd8293030081ba",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/services/contactsService.ts": {
+    "mtime": 1797918040.3236358,
+    "ast_hash": "8bcd54a0c21d76f5df999e7c251f7357",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/contacts/types/contacts.types.ts": {
+    "mtime": 1797918040.306214,
+    "ast_hash": "5335b2e9aaf5e16c4abebba406958617",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/components/BulkPriceUpdateModal.tsx": {
+    "mtime": 1797627112.69866,
+    "ast_hash": "494847e6d7bf4d2c4ea9b65fbe8279c4",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/components/ProductDrawer.tsx": {
+    "mtime": 1797918165.0296679,
+    "ast_hash": "04f82e26db283a6f41b1acd7bbcffd17",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/components/StockAlerts.tsx": {
+    "mtime": 1797482798.74804,
+    "ast_hash": "a7f234ccc510102ad7a4d1f5cd0b0f56",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/hooks/useInventory.ts": {
+    "mtime": 1797627088.933346,
+    "ast_hash": "6f90c02ce45db2525a9463ba1a9c916c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/pages/InventoryPage.tsx": {
+    "mtime": 1797627112.4101923,
+    "ast_hash": "6664d16b8ab1c2b92971bbd3520d4991",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/services/inventoryService.ts": {
+    "mtime": 1797627088.7627685,
+    "ast_hash": "84dbb594205525aadebc34cbd6bbee70",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/inventory/types/inventory.types.ts": {
+    "mtime": 1797627088.6274276,
+    "ast_hash": "51ba65153b86703ff6be3a1585181fcd",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/ChangeCalculator.tsx": {
+    "mtime": 1797484891.8609893,
+    "ast_hash": "c65df456775e8b947389d68bc29849d7",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/CombinedPaymentModal.tsx": {
+    "mtime": 1797918165.0777705,
+    "ast_hash": "b7f833fd45e7a31e4c9f4032b38b61b6",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/ProductTable.tsx": {
+    "mtime": 1797484891.6834354,
+    "ast_hash": "ad959476a7910462fc58c92d760ecfba",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/QuickItemModal.tsx": {
+    "mtime": 1797484987.5679626,
+    "ast_hash": "60ea5b4a35662e4b9af5953ecfe6453e",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/QuickSaleReconciliationModal.tsx": {
+    "mtime": 1797484987.8549898,
+    "ast_hash": "f5043c3dde0ed32f77e72a3ab93b9748",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/ReturnSaleModal.tsx": {
+    "mtime": 1797484988.323232,
+    "ast_hash": "25101d3b6cee135ae890aa78fd33ca0f",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/SalesHistoryModal.tsx": {
+    "mtime": 1797484988.8734674,
+    "ast_hash": "8fcf43ec6ba14186075cb810398e00e9",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/components/SearchProductModal.tsx": {
+    "mtime": 1797484892.2210948,
+    "ast_hash": "7cbaf0970fd39201b00a0e44bb71e0b4",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/hooks/usePos.ts": {
+    "mtime": 1797918280.5344758,
+    "ast_hash": "a02d9d3a75f54d8d41cdaaac53436061",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/pages/POSContainer.tsx": {
+    "mtime": 1797918165.053061,
+    "ast_hash": "90c91089d0baa4ac4344933741e444c1",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/services/posService.ts": {
+    "mtime": 1797484813.547496,
+    "ast_hash": "12a9ea94d3fad6a7d5a27f244f23fe83",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/pos/types/pos.types.ts": {
+    "mtime": 1797484813.3629363,
+    "ast_hash": "4391d8dbb7940a91709524a3dca9073c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/components/KpiCard.tsx": {
+    "mtime": 1797918410.020232,
+    "ast_hash": "6fa49031830128cde18e64316c551765",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/components/SalesCharts.tsx": {
+    "mtime": 1797918410.0403028,
+    "ast_hash": "b8d0e073388b24e515526d0c7d87afe1",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/hooks/useAnalytics.ts": {
+    "mtime": 1797918409.9928474,
+    "ast_hash": "c47c86e8ae3919a0e521e1bad4994d96",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/pages/ReportsDashboardPage.tsx": {
+    "mtime": 1797918410.0769327,
+    "ast_hash": "ae174deed41c812595d0c1e4bd94bab7",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/services/reportsService.ts": {
+    "mtime": 1797918409.9512124,
+    "ast_hash": "1a7d8ededada882ded4eb3a68c5c25ca",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/reports/types/reports.types.ts": {
+    "mtime": 1797918409.9272752,
+    "ast_hash": "56c57dae4f2b2100c87c4d143cefd837",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/settings/pages/ConfigManagerPage.tsx": {
+    "mtime": 1797482782.6492963,
+    "ast_hash": "31fa0a7e0a6e5fa91238bc01564f5983",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/settings/services/configService.ts": {
+    "mtime": 1797483962.8919458,
+    "ast_hash": "9f26c8f5bb134d16f98fee6579f6c266",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/settings/types/config.types.ts": {
+    "mtime": 1797482781.940686,
+    "ast_hash": "4520fbd7cdf1043218e3f414c603adaa",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/components/CloseShiftModal.tsx": {
+    "mtime": 1797483706.4589472,
+    "ast_hash": "7bd5f0dd1bd3f0d331c3c4e5f54b800c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/components/OpenShiftModal.tsx": {
+    "mtime": 1797483963.4893272,
+    "ast_hash": "5478bc8e8179ea18728a1007725ffdd2",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/components/QuickShiftSwitchModal.tsx": {
+    "mtime": 1797483706.6082096,
+    "ast_hash": "cd24d8db23ccfb2261c70ecabd6ccbce",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/hooks/useShifts.ts": {
+    "mtime": 1797483634.6288395,
+    "ast_hash": "3a4f85cda4d8e7d5383dc9508e2e4d7c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/pages/ShiftHistoryPage.tsx": {
+    "mtime": 1797483783.2196846,
+    "ast_hash": "6459eb24f6e28d3e39fefdc3f945f7a9",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/services/shiftsService.ts": {
+    "mtime": 1797483634.4442062,
+    "ast_hash": "7b752799d58794e120f6413cc27229ac",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/shifts/types/shifts.types.ts": {
+    "mtime": 1797483634.2830412,
+    "ast_hash": "ecdd8fbe279f045b3a26b910a6f434c0",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/treasury/components/SafeBoxTransferModal.tsx": {
+    "mtime": 1797918280.6523726,
+    "ast_hash": "6f1d008faade092205e69594fdfbdf8c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/treasury/hooks/useTreasury.ts": {
+    "mtime": 1797918280.628661,
+    "ast_hash": "dda67d7d68a813b6e81bf875aa40a3a1",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/treasury/pages/TreasuryDashboard.tsx": {
+    "mtime": 1797918280.6747193,
+    "ast_hash": "c4338a6baff182a64cd7a53bf32ead93",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/treasury/services/treasuryService.ts": {
+    "mtime": 1797918280.6072266,
+    "ast_hash": "507fe19fc9bd74cfccd19055c7be3062",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/treasury/types/treasury.types.ts": {
+    "mtime": 1797918280.5620885,
+    "ast_hash": "5dfd8b69afe283e3b609fca826a4e8ed",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/components/DynamicSelect.tsx": {
+    "mtime": 1797482782.4711325,
+    "ast_hash": "27fcc736e2932ffc9eb40a0a5c7e4489",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/components/ModulePlaceholderPage.tsx": {
+    "mtime": 1797482044.5808644,
+    "ast_hash": "9cfb11d51ce273ed9fd97dfdfccb86d0",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/components/QuickMovementModal.tsx": {
+    "mtime": 1797483964.104464,
+    "ast_hash": "33b15243b26c03da3ad32d2a01b59918",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/hooks/useHealthCheck.ts": {
+    "mtime": 1797482044.4232943,
+    "ast_hash": "2795b7bd45b22a3523b71b49527b8511",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/hooks/useKeyboardShortcuts.ts": {
+    "mtime": 1797482022.1400375,
+    "ast_hash": "c44960d763d68ac8a11e1b49fc1d5c3e",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/hooks/useSettings.ts": {
+    "mtime": 1797483963.0919595,
+    "ast_hash": "303a08ad02b11c345c8461427e7e4879",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/services/apiClient.ts": {
+    "mtime": 1797483607.535655,
+    "ast_hash": "1b194054adabfad4a93f130c490f70bf",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/services/authService.ts": {
+    "mtime": 1797483607.8053625,
+    "ast_hash": "c2b86b3ef73db3acc3e6ef25a87f9870",
+    "semantic_hash": ""
+  },
+  "frontend/src/shared/utils/formatters.ts": {
+    "mtime": 1797482021.9774108,
+    "ast_hash": "040dad4ffc719bbfb1807169d671bec5",
+    "semantic_hash": ""
+  },
+  ".agents/rules/backend-java.md": {
+    "mtime": 1797448541.6213694,
+    "ast_hash": "080fcdcfef3eb5bb30656691c002de29",
+    "semantic_hash": ""
+  },
+  ".agents/rules/frontend-react.md": {
+    "mtime": 1797448561.0560527,
+    "ast_hash": "a5a5beacad6eec0b152c4eb7c86203b2",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1797638719.8864129,
+    "ast_hash": "8c6e3bf5eb10ffad8a7f32ed0a73d33d",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797482055.11497,
+    "ast_hash": "d44e5090cd97f3e4d9ac0769f039810f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/application.yml": {
+    "mtime": 1797917674.4569886,
+    "ast_hash": "c86c7528be2c98033133741f587adf13",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1797481921.4189456,
+    "ast_hash": "40e4288e7877997d3e77d29572cddfdc",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.1 - M\u00f3dulo de Ventas (POS).md": {
+    "mtime": 1797448739.0653548,
+    "ast_hash": "67bf7cfc3806a67b46ff5a37c56c88c8",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.2 - M\u00f3dulo de Tesorer\u00eda (Caja y Movimientos).md": {
+    "mtime": 1797448739.1309454,
+    "ast_hash": "4075d8d18e810156857e434e11538131",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.3 - M\u00f3dulo de Gesti\u00f3n de Turnos.md": {
+    "mtime": 1797448739.1433191,
+    "ast_hash": "e4e97a98505fcbe65f4d3efd58c949ab",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.4 - M\u00f3dulo de Inventario (Stock).md": {
+    "mtime": 1797448739.0903428,
+    "ast_hash": "88e93993337a5012c4ab427ca82effff",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.5 - M\u00f3dulo de Contactos (Clientes y Fiados).md": {
+    "mtime": 1797448739.155831,
+    "ast_hash": "94eaeb328b3e36f6992244e709419723",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.6 - M\u00f3dulo de Reportes y Estad\u00edsticas.md": {
+    "mtime": 1797448739.1164134,
+    "ast_hash": "f3fbd238e626919dc5a9a40c94a95d81",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.7 - M\u00f3dulo de Configuraciones y Par\u00e1metros.md": {
+    "mtime": 1797448739.1023448,
+    "ast_hash": "71a84a9d07ef4ab7f8a372c683dac943",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.8 - M\u00f3dulo Realizar Movimiento.md": {
+    "mtime": 1797448739.0773585,
+    "ast_hash": "050d4b250c165db0ad86a7fed787624c",
+    "semantic_hash": ""
+  },
+  "docs/01 - Modulos/01.9 M\u00f3dulo Control de Caja (Local-Externa).md": {
+    "mtime": 1797448739.048247,
+    "ast_hash": "36ad892ff013ac0e455105c5c4913d3c",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/Esquema Relacional Completo - PAUSA.md": {
+    "mtime": 1797480823.698139,
+    "ast_hash": "222b351ef02346b08621762269ae39e7",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/Guia Rapida - esquemaDB.md": {
+    "mtime": 1797480823.680169,
+    "ast_hash": "679511edab0765f47e6cc9ac4c0ddf45",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/Tablas de Configuraci\u00f3n.md": {
+    "mtime": 1797480823.718912,
+    "ast_hash": "248352fc253d0887aeeb82bff0b512be",
+    "semantic_hash": ""
+  },
+  "docs/03 - Base de datos/Tablas de Producto.md": {
+    "mtime": 1797480823.710268,
+    "ast_hash": "dd474e4121bb7b2ad4501be9fe98c908",
+    "semantic_hash": ""
+  },
+  "docs/05 - MVP/05.1 Roadmap MVP 1 - Ciclo de Vida del Producto.md": {
+    "mtime": 1797481413.4518409,
+    "ast_hash": "7d5d632a51de86e3c43e3322d7fda06f",
+    "semantic_hash": ""
+  },
+  "docs/05 - MVP/05.2 Estrategia de Desarrollo y Reglas de Vibe Coding.md": {
+    "mtime": 1797481413.406774,
+    "ast_hash": "2fc887dd08119576453f421be3efec6c",
+    "semantic_hash": ""
+  },
+  "docs/05 - MVP/REGLAS_DE_NEGOCIO.md": {
+    "mtime": 1797481413.4268599,
+    "ast_hash": "b94fb13ae0a938b0b48af56a42d73206",
+    "semantic_hash": ""
+  },
+  "docs/05 - MVP/REGLAS_DE_NEGOCIO_confirmadas.md": {
+    "mtime": 1797481413.4402504,
+    "ast_hash": "5daabe392ec81e87921e09f2a85a8781",
+    "semantic_hash": ""
+  },
+  "docs/ARCHITECTURE_MAP.md": {
+    "mtime": 1797918662.3134902,
+    "ast_hash": "802b0c364d0b1cd96588611a4e533340",
+    "semantic_hash": ""
+  },
+  "docs/USER_STORIES.md": {
+    "mtime": 1797448622.6134923,
+    "ast_hash": "414e4a09f4eb8ae5c7cd6f423d07747c",
+    "semantic_hash": ""
+  },
+  "frontend/index.html": {
+    "mtime": 1797482011.1458178,
+    "ast_hash": "febfd3e0665481ef512a9b623b27da6e",
+    "semantic_hash": ""
+  }
+}

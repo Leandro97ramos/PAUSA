@@ -141,8 +141,10 @@ public class TreasuryService implements TreasuryUseCase, ShiftTreasuryPort {
                 ));
 
         var components = buildCashComponents(session);
-        BigDecimal ventasTransferencia = externalCashFlowsPort.sumVentasTransferenciaByTurno(session.turnoId());
-        BigDecimal ganadoTurno = externalCashFlowsPort.sumGananciaEstimadaByTurno(session.turnoId());
+        BigDecimal abonosTransferencia = nz(externalCashFlowsPort.sumAbonosFiadosTransferenciaByCajaSesion(session.id()));
+        BigDecimal ventasTransferencia = nz(externalCashFlowsPort.sumVentasTransferenciaByTurno(session.turnoId()))
+                .add(abonosTransferencia);
+        BigDecimal ganadoTurno = nz(externalCashFlowsPort.sumGananciaEstimadaByTurno(session.turnoId()));
 
         List<MovementItemView> movimientos = cashMovementRepository
                 .findByCajaSesionIdOrderByFechaDesc(session.id())
@@ -156,16 +158,23 @@ public class TreasuryService implements TreasuryUseCase, ShiftTreasuryPort {
         return new CashDashboardView(
                 session,
                 session.saldoInicial(),
-                components.ventasEfectivo(),
+                nz(components.ventasEfectivo()),
                 ventasTransferencia,
+                nz(components.abonosFiadosEfectivo()),
+                abonosTransferencia,
+                nz(components.retirosCajaFuerte()),
                 ganadoTurno,
-                components.ingresosManuales(),
-                components.egresosManuales(),
+                nz(components.ingresosManuales()),
+                nz(components.egresosManuales()),
                 components.totalIngresos(),
                 components.totalEgresos(),
                 components.efectivoTeorico(),
                 movimientos
         );
+    }
+
+    private static BigDecimal nz(BigDecimal val) {
+        return val != null ? val : BigDecimal.ZERO;
     }
 
     @Override

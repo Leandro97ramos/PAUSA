@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp, History, X } from 'lucide-react';
 import { DynamicSelect } from '../../../shared/components/DynamicSelect';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useSuppliersQuery } from '../../contacts/hooks/useContacts';
 import type { ConfigItem } from '../../settings/types/config.types';
 import {
+  computeClientMarginFromFinalPrice,
   computeClientPreviewPrice,
   useCreateProduct,
   usePriceHistory,
@@ -46,22 +48,96 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
     return found ? String(found.margen_utilidad) : nro === 1 ? '40' : '';
   });
   const [margins, setMargins] = useState<string[]>(initialMargins);
+  const [manualFinalPrices, setManualFinalPrices] = useState<string[]>(() =>
+    [1, 2, 3, 4, 5].map((nro) => {
+      const found = product?.listas_precios.find((l) => l.nro_lista === nro);
+      return found?.precio_final !== undefined && found?.precio_final !== null
+        ? String(found.precio_final)
+        : '';
+    })
+  );
+  const [isManualFinalPrice, setIsManualFinalPrice] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [priceZeroCostWarning, setPriceZeroCostWarning] = useState<string | null>(null);
 
   const [stockActual, setStockActual] = useState(String(product?.stock_actual ?? 0));
   const [stockMinimo, setStockMinimo] = useState(String(product?.stock_minimo ?? 0));
   const [stockIdeal, setStockIdeal] = useState(String(product?.stock_ideal ?? 0));
   const [ubicacion, setUbicacion] = useState(product?.ubicacion ?? '');
+  const [proveedorId, setProveedorId] = useState<number | null>(product?.proveedor_id ?? null);
 
+  const { data: suppliers = [], isLoading: loadingSuppliers } = useSuppliersQuery();
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
   const { data: history = [] } = usePriceHistory(product?.id ?? null);
+
+  const handleCostChange = (val: string) => {
+    setPrecioCosto(val);
+    setPriceZeroCostWarning(null);
+    setIsManualFinalPrice([false, false, false, false, false]);
+  };
+
+  const handleMarginChange = (index: number, val: string) => {
+    setPriceZeroCostWarning(null);
+    setMargins((prev) => {
+      const next = [...prev];
+      next[index] = val;
+      return next;
+    });
+    setIsManualFinalPrice((prev) => {
+      const next = [...prev];
+      next[index] = false;
+      return next;
+    });
+  };
+
+  const handleFinalPriceChange = (index: number, val: string) => {
+    setManualFinalPrices((prev) => {
+      const next = [...prev];
+      next[index] = val;
+      return next;
+    });
+    setIsManualFinalPrice((prev) => {
+      const next = [...prev];
+      next[index] = val.trim() !== '';
+      return next;
+    });
+
+    const parsedCost = Number(precioCosto);
+    if (!precioCosto.trim() || !Number.isFinite(parsedCost) || parsedCost <= 0) {
+      setPriceZeroCostWarning(
+        'Para calcular el margen de utilidad desde el precio final, primero ingresá un precio de costo mayor a $0.'
+      );
+      return;
+    }
+
+    setPriceZeroCostWarning(null);
+    if (val.trim() === '') return;
+
+    const parsedFinal = Number(val);
+    if (!Number.isFinite(parsedFinal) || parsedFinal < 0) return;
+
+    const inverseMargin = computeClientMarginFromFinalPrice(parsedCost, parsedFinal);
+    if (inverseMargin !== null) {
+      setMargins((prev) => {
+        const next = [...prev];
+        next[index] = String(inverseMargin);
+        return next;
+      });
+    }
+  };
 
   const handleCategoryChange = (id: number | null, item?: ConfigItem) => {
     setCategoriaId(id);
     if (!isEditing && item?.atributos) {
       const suggestedMargin = item.atributos['utilidad_sugerida'];
       if (typeof suggestedMargin === 'number') {
-        setMargins((prev) => [String(suggestedMargin), ...prev.slice(1)]);
+        handleMarginChange(0, String(suggestedMargin));
       }
     }
   };
@@ -75,13 +151,37 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
     }
 
     const costoNum = Number(precioCosto) || 0;
+    for (let idx = 0; idx < 5; idx++) {
+      if (isManualFinalPrice[idx] && costoNum <= 0) {
+        setError(
+          `Lista ${idx + 1}: el precio de costo debe ser mayor a $0 para calcular el margen desde el precio final.`
+        );
+        return;
+      }
+    }
+
     const listasPrecios = margins
-      .map((m, idx) => ({ nro: idx + 1, raw: m.trim() }))
-      .filter((entry) => entry.nro === 1 || entry.raw !== '')
-      .map((entry) => ({
-        nro_lista: entry.nro,
-        margen_utilidad: Number(entry.raw) || 0,
-      }));
+      .map((m, idx) => ({
+        nro: idx + 1,
+        idx,
+        rawMargin: m.trim(),
+        manualFinal: isManualFinalPrice[idx],
+        rawFinal: manualFinalPrices[idx].trim(),
+      }))
+      .filter((entry) => entry.nro === 1 || entry.rawMargin !== '' || entry.manualFinal)
+      .map((entry) => {
+        if (entry.manualFinal && entry.rawFinal !== '') {
+          return {
+            nro_lista: entry.nro,
+            margen_utilidad: null,
+            precio_final: Number(entry.rawFinal) || 0,
+          };
+        }
+        return {
+          nro_lista: entry.nro,
+          margen_utilidad: Number(entry.rawMargin) || 0,
+        };
+      });
 
     const identidad = {
       codigo_barras: codigoBarras.trim(),
@@ -106,6 +206,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       stock_minimo: Number(stockMinimo) || 0,
       stock_ideal: Number(stockIdeal) || 0,
       ubicacion: ubicacion.trim() || undefined,
+      proveedor_id: proveedorId,
     };
 
     try {
@@ -134,12 +235,15 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
   };
 
   const costoNum = Number(precioCosto) || 0;
-  const lista1Preview = computeClientPreviewPrice(
+  const lista1Computed = computeClientPreviewPrice(
     costoNum,
     Number(margins[0]) || 0,
     roundingDir,
     roundingUnit
   );
+  const lista1DisplayValue = isManualFinalPrice[0]
+    ? manualFinalPrices[0]
+    : String(lista1Computed);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50">
@@ -315,7 +419,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       min="0"
                       required
                       value={precioCosto}
-                      onChange={(e) => setPrecioCosto(e.target.value)}
+                      onChange={(e) => handleCostChange(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -356,9 +460,15 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                   )}
                 </div>
 
+                {priceZeroCostWarning && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                    {priceZeroCostWarning}
+                  </div>
+                )}
+
                 {/* Lista 1 siempre visible */}
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                  <div className="grid items-center gap-3 sm:grid-cols-2">
+                  <div className="grid items-end gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
                         Lista 1 — Margen % *
@@ -366,24 +476,31 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       <input
                         type="number"
                         step="0.01"
-                        min="0"
-                        required
+                        required={!isManualFinalPrice[0]}
                         value={margins[0]}
-                        onChange={(e) => {
-                          const next = [...margins];
-                          next[0] = e.target.value;
-                          setMargins(next);
-                        }}
+                        onChange={(e) => handleMarginChange(0, e.target.value)}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                       />
                     </div>
-                    <div className="text-right">
-                      <span className="block text-xs text-slate-500">Precio Final Lista 1</span>
-                      <span className="text-lg font-bold text-emerald-800">
-                        {formatCurrencyARS(lista1Preview)}
-                      </span>
+                    <div>
+                      <label className="block text-xs font-semibold text-emerald-900">
+                        Precio Final Lista 1 ($) *
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={lista1DisplayValue}
+                        onChange={(e) => handleFinalPriceChange(0, e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-emerald-400 bg-white px-3 py-1.5 text-sm font-bold text-emerald-900 focus:border-emerald-600 focus:outline-none"
+                      />
                     </div>
                   </div>
+                  <p className="mt-1.5 text-[11px] text-emerald-800/80">
+                    Podés editar el <strong>Margen %</strong> o escribir el{' '}
+                    <strong>Precio Final</strong> directamente para recalcular el margen automático.
+                  </p>
                 </div>
 
                 <button
@@ -405,8 +522,9 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                 {showExtraLists && (
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     {[2, 3, 4, 5].map((nro) => {
-                      const m = margins[nro - 1];
-                      const preview =
+                      const idx = nro - 1;
+                      const m = margins[idx];
+                      const computed =
                         m.trim() !== ''
                           ? computeClientPreviewPrice(
                               costoNum,
@@ -415,28 +533,42 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                               roundingUnit
                             )
                           : null;
+                      const displayFinal = isManualFinalPrice[idx]
+                        ? manualFinalPrices[idx]
+                        : computed !== null
+                          ? String(computed)
+                          : '';
                       return (
                         <div key={nro} className="rounded-lg border border-slate-200 p-2.5">
-                          <label className="block text-xs font-semibold text-slate-700">
-                            Lista {nro} — Margen %
-                          </label>
-                          <div className="mt-1 flex items-center justify-between gap-2">
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              placeholder="Opcional"
-                              value={m}
-                              onChange={(e) => {
-                                const next = [...margins];
-                                next[nro - 1] = e.target.value;
-                                setMargins(next);
-                              }}
-                              className="w-24 rounded border border-slate-300 px-2 py-1 text-xs"
-                            />
-                            <span className="text-xs font-semibold text-slate-700">
-                              {preview !== null ? formatCurrencyARS(preview) : '—'}
-                            </span>
+                          <span className="block text-xs font-semibold text-slate-700">
+                            Lista {nro}
+                          </span>
+                          <div className="mt-1.5 grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[10px] text-slate-500">Margen %</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                placeholder="Opcional"
+                                value={m}
+                                onChange={(e) => handleMarginChange(idx, e.target.value)}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-500">
+                                Precio Final
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="Opcional"
+                                value={displayFinal}
+                                onChange={(e) => handleFinalPriceChange(idx, e.target.value)}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800"
+                              />
+                            </div>
                           </div>
                         </div>
                       );
@@ -485,16 +617,40 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Ubicación (ej. Heladera 1)
-                  </label>
-                  <input
-                    type="text"
-                    value={ubicacion}
-                    onChange={(e) => setUbicacion(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Proveedor Habitual
+                    </label>
+                    <select
+                      value={proveedorId ?? ''}
+                      disabled={loadingSuppliers}
+                      onChange={(e) =>
+                        setProveedorId(e.target.value ? Number(e.target.value) : null)
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+                    >
+                      <option value="">
+                        {loadingSuppliers ? 'Cargando proveedores...' : 'Sin proveedor asignado'}
+                      </option>
+                      {suppliers.map((sup) => (
+                        <option key={sup.id} value={sup.id}>
+                          {sup.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Ubicación (ej. Heladera 1)
+                    </label>
+                    <input
+                      type="text"
+                      value={ubicacion}
+                      onChange={(e) => setUbicacion(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Descripción</label>

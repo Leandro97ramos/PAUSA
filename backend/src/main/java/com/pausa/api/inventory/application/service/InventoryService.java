@@ -1,6 +1,7 @@
 package com.pausa.api.inventory.application.service;
 
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
+import com.pausa.api.inventory.domain.exception.InventoryValidationException;
 import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.GetPriceHistoryQuery;
@@ -401,7 +402,31 @@ public class InventoryService implements
                         throw new IllegalArgumentException("El número de lista debe estar entre 1 y 5");
                     }
                     if (!seenLists.add(input.nroLista())) {
-                        throw new IllegalArgumentException("Lista de precio duplicada: " + input.nroLista());
+                        throw new InventoryValidationException(
+                                "INV_DUPLICATE_PRICE_LIST",
+                                "Lista de precio duplicada: " + input.nroLista()
+                        );
+                    }
+                    // RN-INV-01: si llega precio_final sin margen_utilidad, calculamos el margen de forma inversa
+                    if (input.margenUtilidad() == null && input.precioFinal() != null) {
+                        if (precioCosto == null || precioCosto.compareTo(BigDecimal.ZERO) <= 0) {
+                            throw new InventoryValidationException(
+                                    "INV_COST_REQUIRED_FOR_MARGIN",
+                                    "El precio de costo debe ser mayor a 0 para calcular el margen desde el precio final"
+                            );
+                        }
+                        BigDecimal computedMargin = PricingCalculator.calculateMarginFromFinalPrice(
+                                precioCosto,
+                                input.precioFinal()
+                        );
+                        BigDecimal exactFinalPrice = input.precioFinal().setScale(2, java.math.RoundingMode.HALF_UP);
+                        return new ProductPrice(null, productId, input.nroLista(), computedMargin, exactFinalPrice);
+                    }
+                    if (input.margenUtilidad() == null) {
+                        throw new InventoryValidationException(
+                                "INV_MARGIN_OR_FINAL_PRICE_REQUIRED",
+                                "Debe indicar margen_utilidad o precio_final para la lista " + input.nroLista()
+                        );
                     }
                     // RN-INV-01: precio_costo ya incluye IVA -> precio_final = redondear(costo * (1 + margen / 100))
                     BigDecimal finalPrice = PricingCalculator.calculateFinalPrice(

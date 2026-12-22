@@ -16,6 +16,10 @@ public interface ExternalCashFlowsPort {
 
     BigDecimal sumAbonosFiadosEfectivoByCajaSesion(Long cajaSesionId);
 
+    default BigDecimal sumAbonosFiadosTransferenciaByCajaSesion(Long cajaSesionId) {
+        return BigDecimal.ZERO;
+    }
+
     BigDecimal sumRetirosCajaFuerteByCajaSesion(Long cajaSesionId);
 
     BigDecimal sumDevolucionesEfectivoByTurno(Long turnoId);

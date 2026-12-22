@@ -14,6 +14,7 @@ import {
 import { useShift } from '../../../app/ShiftContext';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useCustomersQuery } from '../../contacts/hooks/useContacts';
 import { ChangeCalculator } from '../components/ChangeCalculator';
 import { CombinedPaymentModal } from '../components/CombinedPaymentModal';
 import { ProductTable } from '../components/ProductTable';
@@ -48,6 +49,7 @@ export function POSContainer() {
   } = useShift();
 
   const { data: paymentCatalogue } = useCatalogue('METODOS_PAGO', false);
+  const { data: customersList = [] } = useCustomersQuery({}, isShiftOpen);
   const paymentMethods = paymentCatalogue?.items ?? [];
   const defaultCashMethod = useMemo(
     () => paymentMethods.find((m) => m.codigo === 'EFECTIVO') ?? paymentMethods[0] ?? null,
@@ -618,18 +620,25 @@ export function POSContainer() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                ID Cliente {selectedMethod?.codigo === 'FIADO' ? '(Obligatorio RN-POS-04) *' : '(Opcional)'}
+                Cliente {selectedMethod?.codigo === 'FIADO' ? '(Obligatorio RN-POS-04) *' : '(Opcional)'}
               </label>
-              <input
-                type="number"
-                min="1"
+              <select
                 value={activeTab.clienteIdInput}
                 onChange={(e) =>
                   updateActiveTab((t) => ({ ...t, clienteIdInput: e.target.value }))
                 }
-                placeholder="Ej: 1 (Vecino / Cliente)"
-                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-              />
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="">Consumidor Final (Sin cuenta corriente)</option>
+                {customersList.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    #{c.id} {c.nombre} —{' '}
+                    {c.credito_activo
+                      ? `Disp: ${formatCurrencyARS(c.credito_disponible)}`
+                      : 'SUSPENDIDO'}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-600">

@@ -66,6 +66,17 @@ export function useBulkPriceUpdate() {
   });
 }
 
+export function useImportProductsCsv() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => inventoryService.importCsv(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['config', 'catalogue'] });
+    },
+  });
+}
+
 export function computeClientPreviewPrice(
   costo: number,
   margen: number,
@@ -79,4 +90,15 @@ export function computeClientPreviewPrice(
   const step = unit === 'DECENA' ? 10 : 100;
   if (direction === 'ARRIBA') return Math.ceil(raw / step) * step;
   return Math.floor(raw / step) * step;
+}
+
+export function computeClientMarginFromFinalPrice(
+  costo: number,
+  precioFinal: number
+): number | null {
+  if (!Number.isFinite(costo) || costo <= 0 || !Number.isFinite(precioFinal) || precioFinal < 0) {
+    return null;
+  }
+  const margin = (precioFinal / costo - 1) * 100;
+  return Math.round(margin * 10000) / 10000;
 }

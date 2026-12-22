@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PricingCalculatorTest {
 
@@ -46,5 +47,39 @@ class PricingCalculatorTest {
         assertThat(downTen).isEqualByComparingTo("1660.00");
         assertThat(upHundred).isEqualByComparingTo("1700.00");
         assertThat(downHundred).isEqualByComparingTo("1600.00");
+    }
+
+    @Test
+    void shouldCalculateInverseMarginFromFinalPrice() {
+        // Costo = 1000.00, Precio final = 1350.00 -> margen = ((1350 / 1000) - 1) * 100 = 35.0000
+        BigDecimal margin = PricingCalculator.calculateMarginFromFinalPrice(
+                new BigDecimal("1000.00"),
+                new BigDecimal("1350.00")
+        );
+        assertThat(margin).isEqualByComparingTo("35.0000");
+
+        // Caso no exacto: Costo = 1234.00, Precio final = 1670.00 -> 35.3323
+        BigDecimal roundedMargin = PricingCalculator.calculateMarginFromFinalPrice(
+                new BigDecimal("1234.00"),
+                new BigDecimal("1670.00")
+        );
+        assertThat(roundedMargin).isEqualByComparingTo("35.3323");
+    }
+
+    @Test
+    void shouldRejectInverseMarginWhenCostIsZeroOrNegative() {
+        assertThatThrownBy(() -> PricingCalculator.calculateMarginFromFinalPrice(
+                BigDecimal.ZERO,
+                new BigDecimal("500.00")
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("mayor a 0");
+
+        assertThatThrownBy(() -> PricingCalculator.calculateMarginFromFinalPrice(
+                new BigDecimal("-10.00"),
+                new BigDecimal("500.00")
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("mayor a 0");
     }
 }

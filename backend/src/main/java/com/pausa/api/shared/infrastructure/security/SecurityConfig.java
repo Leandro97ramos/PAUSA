@@ -55,17 +55,29 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    String body = """
-                            {"timestamp":"%s","status":401,"code":"AUTH_REQUIRED","message":"Autenticación JWT requerida","details":[]}
-                            """.formatted(Instant.now()).trim();
-                    response.getWriter().write(body);
-                }))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            String body = """
+                                    {"timestamp":"%s","status":401,"code":"AUTH_REQUIRED","message":"Autenticación JWT requerida","details":[]}
+                                    """.formatted(Instant.now()).trim();
+                            response.getWriter().write(body);
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            String body = """
+                                    {"timestamp":"%s","status":403,"code":"ACCESS_DENIED","message":"Acceso restringido al rol ADMIN (RN-REP-02)","details":[]}
+                                    """.formatted(Instant.now()).trim();
+                            response.getWriter().write(body);
+                        })
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/health", "/api/v1/auth/login").permitAll()
+                        .requestMatchers("/api/v1/reportes/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

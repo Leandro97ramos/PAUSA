@@ -1,8 +1,9 @@
-import { apiGet, apiPatch, apiPost, apiPut } from '../../../shared/services/apiClient';
+import { apiGet, apiPatch, apiPost, apiPostFormData, apiPut } from '../../../shared/services/apiClient';
 import type {
   BulkPriceUpdatePayload,
   BulkPriceUpdateResult,
   CreateProductPayload,
+  CsvImportResponse,
   PagedProductsResponse,
   PriceHistoryItem,
   ProductItem,
@@ -47,4 +48,10 @@ export const inventoryService = {
 
   bulkPriceUpdate: (payload: BulkPriceUpdatePayload) =>
     apiPost<BulkPriceUpdateResult>('/api/v1/products/precios/masivo', payload),
+
+  importCsv: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiPostFormData<CsvImportResponse>('/api/v1/products/importar-csv', formData);
+  },
 };

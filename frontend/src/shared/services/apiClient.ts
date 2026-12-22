@@ -15,17 +15,20 @@ export class ApiClientError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, skipJsonContentType = false): Promise<T> {
   const token = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   const authHeaders: Record<string, string> = token
     ? { Authorization: `Bearer ${token}` }
     : {};
 
+  const baseHeaders: Record<string, string> = skipJsonContentType
+    ? { ...authHeaders }
+    : { 'Content-Type': 'application/json', ...authHeaders };
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders,
+      ...baseHeaders,
       ...(init?.headers ?? {}),
     },
   });
@@ -83,4 +86,8 @@ export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
     method: 'PATCH',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+}
+
+export function apiPostFormData<T>(path: string, formData: FormData): Promise<T> {
+  return request<T>(path, { method: 'POST', body: formData }, true);
 }

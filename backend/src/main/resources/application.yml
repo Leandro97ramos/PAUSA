@@ -34,3 +34,17 @@ pausa:
       expiration-ms: ${JWT_EXPIRATION_MS:43200000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  safebox:
+    scheduler:
+      enabled: ${SAFEBOX_SCHEDULER_ENABLED:true}
+    google-sheets:
+      enabled: ${GOOGLE_SHEETS_SYNC_ENABLED:false}
+      client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+      client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET:}
+      refresh-token: ${GOOGLE_OAUTH_REFRESH_TOKEN:}
+      spreadsheet-id: ${GOOGLE_SHEETS_SPREADSHEET_ID:}
+      sheet-range: ${GOOGLE_SHEETS_RANGE:CajaFuerte!A:G}
+      token-uri: ${GOOGLE_OAUTH_TOKEN_URI:https://oauth2.googleapis.com/token}
+      sheets-api-base-url: ${GOOGLE_SHEETS_API_BASE_URL:https://sheets.googleapis.com}
+      max-retries: ${GOOGLE_SHEETS_MAX_RETRIES:5}
+      sync-interval-ms: ${GOOGLE_SHEETS_SYNC_INTERVAL_MS:60000}
