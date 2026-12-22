@@ -104,9 +104,14 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
     });
     setIsManualFinalPrice((prev) => {
       const next = [...prev];
-      next[index] = val.trim() !== '';
+      next[index] = true;
       return next;
     });
+
+    if (val.trim() === '') {
+      setPriceZeroCostWarning(null);
+      return;
+    }
 
     const parsedCost = Number(precioCosto);
     if (!precioCosto.trim() || !Number.isFinite(parsedCost) || parsedCost <= 0) {
@@ -117,7 +122,6 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
     }
 
     setPriceZeroCostWarning(null);
-    if (val.trim() === '') return;
 
     const parsedFinal = Number(val);
     if (!Number.isFinite(parsedFinal) || parsedFinal < 0) return;
@@ -152,7 +156,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
 
     const costoNum = Number(precioCosto) || 0;
     for (let idx = 0; idx < 5; idx++) {
-      if (isManualFinalPrice[idx] && costoNum <= 0) {
+      if (isManualFinalPrice[idx] && manualFinalPrices[idx].trim() !== '' && costoNum <= 0) {
         setError(
           `Lista ${idx + 1}: el precio de costo debe ser mayor a $0 para calcular el margen desde el precio final.`
         );
@@ -170,11 +174,18 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       }))
       .filter((entry) => entry.nro === 1 || entry.rawMargin !== '' || entry.manualFinal)
       .map((entry) => {
-        if (entry.manualFinal && entry.rawFinal !== '') {
+        if (entry.manualFinal) {
+          const finalValue = entry.rawFinal === '' ? 0 : Number(entry.rawFinal) || 0;
+          if (costoNum <= 0) {
+            return {
+              nro_lista: entry.nro,
+              margen_utilidad: 0,
+            };
+          }
           return {
             nro_lista: entry.nro,
             margen_utilidad: null,
-            precio_final: Number(entry.rawFinal) || 0,
+            precio_final: finalValue,
           };
         }
         return {
@@ -484,13 +495,13 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-emerald-900">
-                        Precio Final Lista 1 ($) *
+                        Precio Final Lista 1 ($)
                       </label>
                       <input
                         type="number"
                         step="0.01"
                         min="0"
-                        required
+                        placeholder="0"
                         value={lista1DisplayValue}
                         onChange={(e) => handleFinalPriceChange(0, e.target.value)}
                         className="mt-1 w-full rounded-lg border border-emerald-400 bg-white px-3 py-1.5 text-sm font-bold text-emerald-900 focus:border-emerald-600 focus:outline-none"
