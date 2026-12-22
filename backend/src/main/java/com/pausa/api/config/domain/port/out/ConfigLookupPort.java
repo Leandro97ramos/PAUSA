@@ -18,4 +18,6 @@ public interface ConfigLookupPort {
     Optional<String> findDetailNameById(Long detailId);
 
     Optional<ConfigDetailSummary> findDetailSummaryById(Long detailId);
+
+    Optional<ConfigDetailSummary> findDetailByHeaderAndCode(String headerCode, String detailCode, Long companyId);
 }

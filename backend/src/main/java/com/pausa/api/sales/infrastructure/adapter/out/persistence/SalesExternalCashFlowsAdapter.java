@@ -1,6 +1,7 @@
 package com.pausa.api.sales.infrastructure.adapter.out.persistence;
 
 import com.pausa.api.treasury.domain.port.out.ExternalCashFlowsPort;
+import com.pausa.api.treasury.domain.port.out.SalesCashFlowsPort;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ import java.math.BigDecimal;
  * - Devoluciones en efectivo (solo cuando metodo_reintegro_config_id es EFECTIVO, RN-POS-06 / RN-CAJ-01)
  */
 @Component
-public class SalesExternalCashFlowsAdapter implements ExternalCashFlowsPort {
+public class SalesExternalCashFlowsAdapter implements SalesCashFlowsPort, ExternalCashFlowsPort {
 
     private final SaleJpaRepository saleRepository;
     private final SaleReturnJpaRepository saleReturnRepository;

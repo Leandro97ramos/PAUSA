@@ -34,6 +34,7 @@ interface NavModuleItem {
   label: string;
   shortcut: string;
   altKey: string;
+  adminOnly?: boolean;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -43,7 +44,14 @@ const NAV_MODULES: NavModuleItem[] = [
   { to: '/treasury', label: 'Tesorería', shortcut: 'Alt+C', altKey: 'c', icon: Landmark },
   { to: '/shifts', label: 'Turnos', shortcut: 'Alt+T', altKey: 't', icon: Clock },
   { to: '/contacts', label: 'Contactos', shortcut: 'Alt+F', altKey: 'f', icon: Users },
-  { to: '/reports', label: 'Reportes', shortcut: 'Alt+R', altKey: 'r', icon: BarChart3 },
+  {
+    to: '/reports',
+    label: 'Reportes',
+    shortcut: 'Alt+R',
+    altKey: 'r',
+    adminOnly: true,
+    icon: BarChart3,
+  },
   { to: '/settings', label: 'Configuración', shortcut: 'Alt+G', altKey: 'g', icon: Settings },
 ];
 
@@ -77,6 +85,11 @@ export function AppLayout() {
 
   const { data: pendingQuickSales = [] } = useQuickSalesQuery('EN_ESPERA', true);
 
+  const visibleNavModules = useMemo(
+    () => NAV_MODULES.filter((m) => !m.adminOnly || user?.rol === 'ADMIN'),
+    [user?.rol]
+  );
+
   const shortcuts = useMemo(
     () => [
       ...NAV_MODULES.map((item) => ({
@@ -105,7 +118,7 @@ export function AppLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 p-3" aria-label="Módulos principales">
-          {NAV_MODULES.map(({ to, label, shortcut, icon: Icon }) => (
+          {visibleNavModules.map(({ to, label, shortcut, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}

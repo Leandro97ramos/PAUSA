@@ -75,6 +75,7 @@ export function usePosMutations() {
     void queryClient.invalidateQueries({ queryKey: ['shifts'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory'] });
     void queryClient.invalidateQueries({ queryKey: ['pos', 'catalog'] });
+    void queryClient.invalidateQueries({ queryKey: ['contacts'] });
   };
 
   const createSale = useMutation({

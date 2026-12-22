@@ -1,7 +1,17 @@
 import { useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, Package, Percent, Plus, Search } from 'lucide-react';
+import {
+  AlertTriangle,
+  Package,
+  Pencil,
+  Percent,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { BulkPriceUpdateModal } from '../components/BulkPriceUpdateModal';
+import { ImportCsvModal } from '../components/ImportCsvModal';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { StockAlerts } from '../components/StockAlerts';
 import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
@@ -20,6 +30,7 @@ export function InventoryPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [drawerProduct, setDrawerProduct] = useState<ProductItem | null | undefined>(undefined);
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showImportCsvModal, setShowImportCsvModal] = useState(false);
 
   const { data, isLoading, isError, error } = useInventoryList(
     search,
@@ -72,6 +83,14 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowImportCsvModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-4 w-4" />
+            Importar CSV
+          </button>
+          <button
+            type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setShowBulkModal(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
@@ -93,7 +112,7 @@ export function InventoryPage() {
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Valorización Total de Stock</span>
+          <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
           <p className="mt-1 text-xl font-bold text-slate-900">
             {formatCurrencyARS(valorizacionTotalStock)}
           </p>
@@ -216,19 +235,39 @@ export function InventoryPage() {
                       {item.dias_desde_cambio_precio} días
                     </td>
                     <td className="p-3 text-right">
-                      <button
-                        type="button"
-                        disabled={!item.visible || deactivateProduct.isPending}
-                        onClick={() => deactivateProduct.mutate(item.id)}
-                        title={item.visible ? 'Desactivar (baja lógica)' : 'Producto desactivado'}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {item.visible ? (
-                          <Eye className="h-4 w-4 text-emerald-700" />
-                        ) : (
-                          <EyeOff className="h-4 w-4 text-slate-400" />
-                        )}
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDrawerProduct(item)}
+                          title="Editar producto"
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-slate-600" />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!item.visible || deactivateProduct.isPending}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `¿Querés eliminar (dar de baja lógica) el producto "${item.nombre}"? No se borrarán sus ventas históricas.`
+                              )
+                            ) {
+                              deactivateProduct.mutate(item.id);
+                            }
+                          }}
+                          title={
+                            item.visible
+                              ? 'Eliminar (baja lógica, visible = false)'
+                              : 'Producto eliminado (oculto)'
+                          }
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                          Eliminar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -250,6 +289,10 @@ export function InventoryPage() {
             setSelectedIds([]);
           }}
         />
+      )}
+
+      {showImportCsvModal && (
+        <ImportCsvModal onClose={() => setShowImportCsvModal(false)} />
       )}
     </div>
   );

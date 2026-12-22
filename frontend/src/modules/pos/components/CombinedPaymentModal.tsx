@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Plus, Split, Trash2, X } from 'lucide-react';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useCustomersQuery } from '../../contacts/hooks/useContacts';
 import { ChangeCalculator } from './ChangeCalculator';
 
 interface PaymentLeg {
@@ -32,6 +33,7 @@ export function CombinedPaymentModal({
   onClose,
 }: CombinedPaymentModalProps) {
   const { data: methodsCatalogue } = useCatalogue('METODOS_PAGO', false);
+  const { data: customersList = [] } = useCustomersQuery({}, isOpen);
   const methods = methodsCatalogue?.items ?? [];
 
   const [nonCashLegs, setNonCashLegs] = useState<PaymentLeg[]>([]);
@@ -242,17 +244,24 @@ export function CombinedPaymentModal({
           {includesFiado && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                ID Cliente para Cuenta Corriente (Obligatorio RN-POS-04) *
+                Cliente para Cuenta Corriente (Obligatorio RN-POS-04) *
               </label>
-              <input
-                type="number"
-                min="1"
+              <select
                 required
                 value={clienteId ?? ''}
                 onChange={(e) => onClienteIdChange(e.target.value)}
-                placeholder="Ingresar ID de cliente"
                 className="w-full rounded-lg border border-amber-300 bg-amber-50/40 px-3 py-2 text-sm"
-              />
+              >
+                <option value="">Seleccionar cliente...</option>
+                {customersList.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    #{c.id} {c.nombre} —{' '}
+                    {c.credito_activo
+                      ? `Disp: ${formatCurrencyARS(c.credito_disponible)}`
+                      : 'SUSPENDIDO'}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 

@@ -5,8 +5,8 @@ export type RoundingUnit = 'DECENA' | 'CENTENA' | 'NINGUNA';
 export interface PriceListItem {
   id?: number;
   nro_lista: number;
-  margen_utilidad: number;
-  precio_final?: number;
+  margen_utilidad?: number | null;
+  precio_final?: number | null;
 }
 
 export interface ProductItem {
@@ -119,4 +119,17 @@ export interface BulkPricePreviewItem {
   nombre: string;
   lista1Anterior: number;
   lista1Nuevo: number;
+}
+
+export interface CsvRowErrorItem {
+  fila: number;
+  codigo_barras: string;
+  motivo: string;
+}
+
+export interface CsvImportResponse {
+  total_filas: number;
+  importados: number;
+  errores: number;
+  detalle_errores: CsvRowErrorItem[];
 }

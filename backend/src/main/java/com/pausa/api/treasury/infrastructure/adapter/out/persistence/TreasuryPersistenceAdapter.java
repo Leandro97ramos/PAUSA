@@ -1,7 +1,9 @@
 package com.pausa.api.treasury.infrastructure.adapter.out.persistence;
 
+import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.treasury.domain.model.CashMovement;
 import com.pausa.api.treasury.domain.model.CashSession;
+import com.pausa.api.treasury.domain.port.out.ActiveCashSessionPort;
 import com.pausa.api.treasury.domain.port.out.CashMovementRepositoryPort;
 import com.pausa.api.treasury.domain.port.out.CashSessionRepositoryPort;
 import org.springframework.stereotype.Component;
@@ -11,7 +13,10 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
-public class TreasuryPersistenceAdapter implements CashSessionRepositoryPort, CashMovementRepositoryPort {
+public class TreasuryPersistenceAdapter implements
+        CashSessionRepositoryPort,
+        CashMovementRepositoryPort,
+        ActiveCashSessionPort {
 
     private final CashSessionJpaRepository cashSessionRepository;
     private final CashMovementJpaRepository cashMovementRepository;
@@ -84,6 +89,16 @@ public class TreasuryPersistenceAdapter implements CashSessionRepositoryPort, Ca
     public BigDecimal sumByCajaSesionIdAndEsIngreso(Long cajaSesionId, boolean esIngreso) {
         BigDecimal sum = cashMovementRepository.sumByCajaSesionIdAndEsIngreso(cajaSesionId, esIngreso);
         return sum != null ? sum : BigDecimal.ZERO;
+    }
+
+    @Override
+    public Long requireOpenCashSessionIdByTurno(Long turnoId) {
+        return cashSessionRepository.findByTurnoId(turnoId)
+                .map(CashSessionEntity::getId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "CAJ_SESSION_NOT_FOUND",
+                        "Sesión de caja no encontrada para el turno activo " + turnoId
+                ));
     }
 
     private CashSession toSessionDomain(CashSessionEntity e) {

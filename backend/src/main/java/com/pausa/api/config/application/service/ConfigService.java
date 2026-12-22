@@ -212,4 +212,33 @@ public class ConfigService implements
                         d.attribute()
                 ));
     }
+
+    @Override
+    public java.util.Optional<ConfigDetailSummary> findDetailByHeaderAndCode(
+            String headerCode,
+            String detailCode,
+            Long companyId
+    ) {
+        if (headerCode == null || detailCode == null) {
+            return java.util.Optional.empty();
+        }
+        return headerRepository.findByCode(headerCode.trim().toUpperCase())
+                .flatMap(header -> detailRepository.findCatalogueItems(header.id(), companyId, true).stream()
+                        .filter(d -> d.visible() && detailCode.trim().equalsIgnoreCase(d.code()))
+                        .sorted((a, b) -> {
+                            // Prefer company-specific override over global item
+                            if (a.companyId() != null && b.companyId() == null) return -1;
+                            if (a.companyId() == null && b.companyId() != null) return 1;
+                            return 0;
+                        })
+                        .findFirst()
+                        .map(d -> new ConfigDetailSummary(
+                                d.id(),
+                                header.code(),
+                                d.code(),
+                                d.name(),
+                                d.visible(),
+                                d.attribute()
+                        )));
+    }
 }

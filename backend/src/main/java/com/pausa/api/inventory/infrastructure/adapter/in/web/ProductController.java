@@ -6,14 +6,18 @@ import com.pausa.api.inventory.domain.model.ProductPrice;
 import com.pausa.api.inventory.domain.model.RoundingRule;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.GetPriceHistoryQuery;
+import com.pausa.api.inventory.domain.port.in.ImportProductsCsvUseCase;
 import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
 import com.pausa.api.inventory.domain.port.in.SearchProductsQuery;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -26,17 +30,20 @@ public class ProductController {
     private final SearchProductsQuery searchProductsQuery;
     private final BulkPriceUpdateUseCase bulkPriceUpdateUseCase;
     private final GetPriceHistoryQuery getPriceHistoryQuery;
+    private final ImportProductsCsvUseCase importProductsCsvUseCase;
 
     public ProductController(
             ManageProductUseCase manageProductUseCase,
             SearchProductsQuery searchProductsQuery,
             BulkPriceUpdateUseCase bulkPriceUpdateUseCase,
-            GetPriceHistoryQuery getPriceHistoryQuery
+            GetPriceHistoryQuery getPriceHistoryQuery,
+            ImportProductsCsvUseCase importProductsCsvUseCase
     ) {
         this.manageProductUseCase = manageProductUseCase;
         this.searchProductsQuery = searchProductsQuery;
         this.bulkPriceUpdateUseCase = bulkPriceUpdateUseCase;
         this.getPriceHistoryQuery = getPriceHistoryQuery;
+        this.importProductsCsvUseCase = importProductsCsvUseCase;
     }
 
     public record IdentityDto(
@@ -64,8 +71,8 @@ public class ProductController {
 
     public record PriceListDto(
             @Min(1) @Max(5) int nro_lista,
-            @NotNull @DecimalMin("0.00") BigDecimal margen_utilidad,
-            BigDecimal precio_final
+            BigDecimal margen_utilidad,
+            @DecimalMin("0.00") BigDecimal precio_final
     ) {
     }
 
@@ -296,12 +303,44 @@ public class ProductController {
         return ResponseEntity.ok(result);
     }
 
+    public record CsvRowErrorResponse(
+            int fila,
+            String codigo_barras,
+            String motivo
+    ) {
+        static CsvRowErrorResponse from(ImportProductsCsvUseCase.CsvRowError err) {
+            return new CsvRowErrorResponse(err.fila(), err.codigoBarras(), err.motivo());
+        }
+    }
+
+    public record CsvImportResponse(
+            int total_filas,
+            int importados,
+            int errores,
+            List<CsvRowErrorResponse> detalle_errores
+    ) {
+        static CsvImportResponse from(ImportProductsCsvUseCase.CsvImportResult r) {
+            return new CsvImportResponse(
+                    r.totalFilas(),
+                    r.importados(),
+                    r.errores(),
+                    r.detalleErrores().stream().map(CsvRowErrorResponse::from).toList()
+            );
+        }
+    }
+
     @GetMapping("/{id}/historico-precios")
     public ResponseEntity<List<PriceHistoryResponse>> getPriceHistory(@PathVariable Long id) {
         List<PriceHistoryResponse> history = getPriceHistoryQuery.getHistory(id).stream()
                 .map(PriceHistoryResponse::from)
                 .toList();
         return ResponseEntity.ok(history);
+    }
+
+    @PostMapping(value = "/importar-csv", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CsvImportResponse> importCsv(@RequestParam("file") MultipartFile file) throws IOException {
+        var result = importProductsCsvUseCase.importCsv(file.getInputStream(), file.getOriginalFilename());
+        return ResponseEntity.ok(CsvImportResponse.from(result));
     }
 
     private ManageProductUseCase.IdentityInput toIdentityInput(IdentityDto dto) {

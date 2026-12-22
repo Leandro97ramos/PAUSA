@@ -175,6 +175,35 @@ class InventoryServiceTest {
         verify(priceHistoryRepository, times(1)).save(any());
     }
 
+    @Test
+    void shouldComputeInverseMarginWhenFinalPriceProvidedWithoutMargin() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+
+        Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
+        when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
+        when(elementRepository.existsByCodigoBarrasAndIdNot("7790001", 10L)).thenReturn(false);
+        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var updateCmd = new ManageProductUseCase.UpdateProductCommand(
+                1L,
+                new ManageProductUseCase.IdentityInput("7790001", "Coca 500ml", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("1000.00"),
+                        11L,
+                        new RoundingRule(RoundingRule.RoundingDirection.ARRIBA, RoundingRule.RoundingUnit.DECENA),
+                        List.of(new ManageProductUseCase.PriceListInput(1, null, new BigDecimal("1455.00")))
+                ),
+                null,
+                "EDICION_PRECIO_FINAL"
+        );
+
+        Product updated = service.update(100L, updateCmd);
+        assertThat(updated.getPrecioLista1()).isEqualByComparingTo("1455.00");
+        assertThat(updated.listasPrecios().get(0).margenUtilidad()).isEqualByComparingTo("45.5000");
+    }
+
     private Product sampleProduct(Long id, Long version, BigDecimal costo, BigDecimal stockActual) {
         Element elem = new Element(10L, "7790001", "Coca 500ml", null, 5L, 2L, 8L, null, Instant.now());
         List<ProductPrice> prices = List.of(
