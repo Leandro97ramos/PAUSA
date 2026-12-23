@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Barcode, Loader2 } from 'lucide-react';
+import { useCatalogue } from '../../../shared/hooks/useSettings';
+import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { resolvePriceForList, usePosProductSearch } from '../hooks/usePos';
+import { posService } from '../services/posService';
+import type { PosCatalogProduct } from '../types/pos.types';
+
+const MIN_QUERY_LENGTH = 2;
+const DEBOUNCE_MS = 200;
+const MAX_SUGGESTIONS = 10;
+
+interface PosProductAutocompleteProps {
+  inputRef: React.RefObject<HTMLInputElement>;
+  activeList: number;
+  onSelectProduct: (product: PosCatalogProduct) => void;
+  onOpenFullSearch: () => void;
+  onError: (message: string | null) => void;
+}
+
+/**
+ * Buscador híbrido de POS:
+ * - Escáner / EAN exacto + Enter: agrega directo al carrito y refoca.
+ * - Texto predictivo (>= 2 chars, debounce 200 ms): despliega hasta 10 coincidencias
+ *   con navegación completa por teclado (↑/↓/Enter/Esc) y alerta visual no bloqueante de stock.
+ */
+export function PosProductAutocomplete({
+  inputRef,
+  activeList,
+  onSelectProduct,
+  onOpenFullSearch,
+  onError,
+}: PosProductAutocompleteProps) {
+  const [inputValue, setInputValue] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [isSubmittingExact, setIsSubmittingExact] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  const { data: brandsCatalogue } = useCatalogue('MARCAS', false);
+  const brandNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of brandsCatalogue?.items ?? []) {
+      map.set(item.id, item.nombre);
+    }
+    return map;
+  }, [brandsCatalogue]);
+
+  // Debounce corto para no saturar el backend mientras se escribe
+  useEffect(() => {
+    const trimmed = inputValue.trim();
+    if (trimmed.length < MIN_QUERY_LENGTH) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [inputValue]);
+
+  const shouldSearch = debouncedQuery.length >= MIN_QUERY_LENGTH;
+  const { data, isFetching } = usePosProductSearch(
+    { q: debouncedQuery, page: 0, size: MAX_SUGGESTIONS },
+    shouldSearch && isOpen
+  );
+
+  const items = useMemo(() => data?.items ?? [], [data]);
+
+  // Resetear el índice resaltado cuando cambian los resultados o la query
+  useEffect(() => {
+    setHighlightedIndex(-1);
+  }, [debouncedQuery, items.length]);
+
+  // Mantener visible el ítem resaltado al navegar con flechas
+  useEffect(() => {
+    if (highlightedIndex < 0 || !listRef.current) return;
+    const activeEl = listRef.current.children[highlightedIndex] as HTMLElement | undefined;
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIndex]);
+
+  // Cerrar desplegable al hacer clic fuera
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setHighlightedIndex(-1);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
+
+  const refocusInput = useCallback(() => {
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 10);
+  }, [inputRef]);
+
+  const handleChooseProduct = useCallback(
+    (product: PosCatalogProduct) => {
+      onError(null);
+      onSelectProduct(product);
+      setInputValue('');
+      setDebouncedQuery('');
+      setIsOpen(false);
+      setHighlightedIndex(-1);
+      refocusInput();
+    },
+    [onError, onSelectProduct, refocusInput]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    onError(null);
+
+    // Si hay un ítem resaltado en el desplegable, agregarlo directamente
+    if (isOpen && highlightedIndex >= 0 && items[highlightedIndex]) {
+      handleChooseProduct(items[highlightedIndex]);
+      return;
+    }
+
+    const code = inputValue.trim();
+    if (!code) return;
+
+    // Si el escáner/usuario envió Enter y el resultado exacto ya está en cache local
+    const cachedExact = items.find(
+      (p) => p.codigo_barras.toLowerCase() === code.toLowerCase()
+    );
+    if (cachedExact) {
+      handleChooseProduct(cachedExact);
+      return;
+    }
+
+    setIsSubmittingExact(true);
+    try {
+      const res = await posService.searchCatalogProducts({
+        q: code,
+        page: 0,
+        size: MAX_SUGGESTIONS,
+      });
+      const exact = res.items.find(
+        (p) => p.codigo_barras.toLowerCase() === code.toLowerCase()
+      );
+      if (exact) {
+        handleChooseProduct(exact);
+      } else if (res.items.length === 1) {
+        handleChooseProduct(res.items[0]);
+      } else if (res.items.length > 1) {
+        setDebouncedQuery(code);
+        setIsOpen(true);
+        setHighlightedIndex(0);
+      } else {
+        // Sin coincidencias: abrir el desplegable o el buscador completo si el texto es muy corto
+        if (code.length >= MIN_QUERY_LENGTH) {
+          setDebouncedQuery(code);
+          setIsOpen(true);
+        } else {
+          onOpenFullSearch();
+        }
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Error al buscar producto');
+    } finally {
+      setIsSubmittingExact(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      if (isOpen) {
+        e.preventDefault();
+        setIsOpen(false);
+        setHighlightedIndex(-1);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      if (items.length === 0) return;
+      e.preventDefault();
+      if (!isOpen) setIsOpen(true);
+      setHighlightedIndex((prev) => (prev + 1 < items.length ? prev + 1 : 0));
+      return;
+    }
+
+    if (e.key === 'ArrowUp') {
+      if (!isOpen || items.length === 0) return;
+      e.preventDefault();
+      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : items.length - 1));
+    }
+  };
+
+  const showDropdown = isOpen && inputValue.trim().length >= MIN_QUERY_LENGTH;
+  const isWaitingDebounce =
+    showDropdown && inputValue.trim() !== debouncedQuery;
+  const isLoadingDropdown = showDropdown && (isWaitingDebounce || isFetching);
+
+  return (
+    <div ref={containerRef} className="relative flex-1">
+      <form onSubmit={(e) => void handleSubmit(e)} className="relative flex gap-2">
+        <div className="relative flex-1">
+          <Barcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={inputValue}
+            onChange={(e) => {
+              const next = e.target.value;
+              setInputValue(next);
+              setIsOpen(next.trim().length >= MIN_QUERY_LENGTH);
+            }}
+            onFocus={() => {
+              if (inputValue.trim().length >= MIN_QUERY_LENGTH) {
+                setIsOpen(true);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Escanear código EAN o escribir nombre del producto..."
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={showDropdown}
+            aria-controls="pos-autocomplete-listbox"
+            className="w-full rounded-lg border border-slate-300 py-2 pl-10 pr-9 text-sm font-medium focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+          />
+          {(isLoadingDropdown || isSubmittingExact) && (
+            <Loader2
+              className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400"
+              aria-hidden="true"
+            />
+          )}
+        </div>
+        <button
+          type="submit"
+          disabled={isSubmittingExact}
+          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+        >
+          Agregar
+        </button>
+      </form>
+
+      {showDropdown && (
+        <div className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          {isLoadingDropdown && items.length === 0 ? (
+            <div className="flex items-center gap-2 px-4 py-3 text-xs text-slate-500">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+              Buscando productos...
+            </div>
+          ) : items.length === 0 ? (
+            <div className="px-4 py-3 text-xs text-slate-500">
+              Sin coincidencias para <span className="font-semibold text-slate-700">"{inputValue.trim()}"</span>.
+            </div>
+          ) : (
+            <ul
+              ref={listRef}
+              id="pos-autocomplete-listbox"
+              role="listbox"
+              className="max-h-80 divide-y divide-slate-100 overflow-y-auto"
+            >
+              {items.map((item, idx) => {
+                const isHighlighted = idx === highlightedIndex;
+                const price = resolvePriceForList(item, activeList);
+                const brandName = brandNameById.get(item.marca_config_id);
+                const isOutOfStock = item.stock_actual <= 0;
+                const isCritical = !isOutOfStock && item.stock_critico;
+
+                return (
+                  <li
+                    key={item.id}
+                    role="option"
+                    aria-selected={isHighlighted}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onMouseDown={(e) => {
+                      // Evitar que el blur del input cierre antes del clic
+                      e.preventDefault();
+                      handleChooseProduct(item);
+                    }}
+                    className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
+                      isHighlighted ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {item.nombre}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                        <span className="font-mono">{item.codigo_barras}</span>
+                        {brandName && (
+                          <>
+                            <span>·</span>
+                            <span>{brandName}</span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-3">
+                      {isOutOfStock ? (
+                        <span
+                          title="RN-POS-01: Se puede vender igual (genera alerta de auditoría)"
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
+                        >
+                          <AlertTriangle className="h-3 w-3" />
+                          Stock: {item.stock_actual}
+                        </span>
+                      ) : isCritical ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          <AlertTriangle className="h-3 w-3" />
+                          Stock: {item.stock_actual}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          Stock: {item.stock_actual}
+                        </span>
+                      )}
+
+                      <span className="min-w-[4.5rem] text-right text-sm font-bold text-emerald-700">
+                        {formatCurrencyARS(price)}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Barcode,
   CheckCircle2,
   Clock,
   Gift,
@@ -17,11 +16,11 @@ import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { useCustomersQuery } from '../../contacts/hooks/useContacts';
 import { ChangeCalculator } from '../components/ChangeCalculator';
 import { CombinedPaymentModal } from '../components/CombinedPaymentModal';
+import { PosProductAutocomplete } from '../components/PosProductAutocomplete';
 import { ProductTable } from '../components/ProductTable';
 import { QuickItemModal } from '../components/QuickItemModal';
 import { SearchProductModal } from '../components/SearchProductModal';
 import { resolvePriceForList, usePosMutations } from '../hooks/usePos';
-import { posService } from '../services/posService';
 import type { PosCatalogProduct, PosTabState } from '../types/pos.types';
 
 function createEmptyTab(index: number, defaultPaymentId: number | null): PosTabState {
@@ -62,7 +61,6 @@ export function POSContainer() {
   const [tabs, setTabs] = useState<PosTabState[]>(() => [createEmptyTab(1, null)]);
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id);
   const [tabCounter, setTabCounter] = useState<number>(1);
-  const [barcodeInput, setBarcodeInput] = useState<string>('');
 
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [quickItemModalOpen, setQuickItemModalOpen] = useState(false);
@@ -159,31 +157,6 @@ export function POSContainer() {
     },
     [updateActiveTab]
   );
-
-  const handleBarcodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = barcodeInput.trim();
-    if (!code) return;
-    setErrorMsg(null);
-
-    try {
-      const res = await posService.searchCatalogProducts({ q: code, page: 0, size: 10 });
-      const exact = res.items.find(
-        (p) => p.codigo_barras.toLowerCase() === code.toLowerCase()
-      );
-      if (exact) {
-        addCatalogProduct(exact);
-        setBarcodeInput('');
-      } else if (res.items.length === 1) {
-        addCatalogProduct(res.items[0]);
-        setBarcodeInput('');
-      } else {
-        setSearchModalOpen(true);
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al buscar código EAN');
-    }
-  };
 
   const handleAddNewTab = useCallback(() => {
     const nextNum = tabCounter + 1;
@@ -504,25 +477,15 @@ export function POSContainer() {
         </div>
       )}
 
-      {/* Barra de Escáner EAN + Acciones Rápidas F2 / F10 */}
+      {/* Barra híbrida de Escáner EAN + Autocompletado por nombre + Acciones Rápidas F2 / F10 */}
       <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <form onSubmit={handleBarcodeSubmit} className="relative flex flex-1 gap-2">
-          <Barcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
-          <input
-            ref={scannerInputRef}
-            type="text"
-            value={barcodeInput}
-            onChange={(e) => setBarcodeInput(e.target.value)}
-            placeholder="Escanear código de barras EAN y presionar Enter..."
-            className="w-full rounded-lg border border-slate-300 py-2 pl-10 pr-3 text-sm font-medium focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-          />
-          <button
-            type="submit"
-            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
-          >
-            Agregar
-          </button>
-        </form>
+        <PosProductAutocomplete
+          inputRef={scannerInputRef}
+          activeList={activeTab.nroLista}
+          onSelectProduct={addCatalogProduct}
+          onOpenFullSearch={() => setSearchModalOpen(true)}
+          onError={setErrorMsg}
+        />
 
         <button
           type="button"
