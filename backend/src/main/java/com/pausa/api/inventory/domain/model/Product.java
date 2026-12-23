@@ -27,13 +27,16 @@ public record Product(
         List<ProductPrice> listasPrecios
 ) {
     /**
-     * RN-INV-05: Semáforo de stock crítico cuando stock_actual <= stock_minimo.
+     * RN-INV-05: Semáforo de stock crítico cuando stock_actual <= 0 o stock_actual <= stock_minimo.
      */
     public boolean isStockCritico() {
-        if (stockActual == null || stockMinimo == null) {
+        if (stockActual == null) {
             return false;
         }
-        return stockActual.compareTo(stockMinimo) <= 0;
+        if (stockActual.compareTo(BigDecimal.ZERO) <= 0) {
+            return true;
+        }
+        return stockMinimo != null && stockActual.compareTo(stockMinimo) <= 0;
     }
 
     public long diasDesdeUltimoCambioPrecio(Instant referenceTime) {

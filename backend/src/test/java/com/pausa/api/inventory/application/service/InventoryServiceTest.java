@@ -140,9 +140,13 @@ class InventoryServiceTest {
     @Test
     void shouldEnforce_RN_INV_05_flagCriticalStock() {
         Product critical = sampleProduct(1L, 0L, new BigDecimal("500.00"), new BigDecimal("5.00"));
+        Product zero = sampleProduct(3L, 0L, new BigDecimal("500.00"), BigDecimal.ZERO);
+        Product negative = sampleProduct(4L, 0L, new BigDecimal("500.00"), new BigDecimal("-2.00"));
         Product ok = sampleProduct(2L, 0L, new BigDecimal("500.00"), new BigDecimal("6.00"));
 
         assertThat(critical.isStockCritico()).isTrue();
+        assertThat(zero.isStockCritico()).isTrue();
+        assertThat(negative.isStockCritico()).isTrue();
         assertThat(ok.isStockCritico()).isFalse();
     }
 

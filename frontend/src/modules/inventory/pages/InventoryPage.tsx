@@ -17,9 +17,13 @@ import { StockAlerts } from '../components/StockAlerts';
 import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
 import type { ProductItem, StockStatus } from '../types/inventory.types';
 
+function isCriticalStock(item: ProductItem): boolean {
+  return item.stock_critico || item.stock_actual <= 0 || item.stock_actual <= item.stock_minimo;
+}
+
 function resolveStockStatus(item: ProductItem): StockStatus {
   if (item.stock_actual <= 0) return 'SIN_STOCK';
-  if (item.stock_critico) return 'CRITICO';
+  if (isCriticalStock(item)) return 'CRITICO';
   return 'NORMAL';
 }
 
@@ -45,9 +49,7 @@ export function InventoryPage() {
     (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
     0
   );
-  const cantidadCriticos = items.filter(
-    (item) => item.stock_critico && item.stock_actual > 0
-  ).length;
+  const cantidadCriticos = items.filter(isCriticalStock).length;
   const cantidadSinStock = items.filter((item) => item.stock_actual <= 0).length;
 
   const toggleSelection = (id: number) => {

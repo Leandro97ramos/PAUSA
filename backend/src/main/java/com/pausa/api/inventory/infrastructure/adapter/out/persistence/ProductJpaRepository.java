@@ -28,7 +28,7 @@ public interface ProductJpaRepository extends JpaRepository<ProductEntity, Long>
                    OR LOWER(e.codigoBarras) LIKE LOWER(CONCAT('%', :query, '%')))
               AND (:categoriaId IS NULL OR e.categoriaId = :categoriaId)
               AND (:marcaId IS NULL OR e.marcaId = :marcaId)
-              AND (:soloStockCritico = FALSE OR p.stockActual <= p.stockMinimo)
+              AND (:soloStockCritico = FALSE OR p.stockActual <= 0 OR p.stockActual <= p.stockMinimo)
             ORDER BY e.nombre ASC
             """)
     Page<ProductEntity> search(
