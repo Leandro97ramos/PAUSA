@@ -1,5 +1,6 @@
 package com.pausa.api.inventory.infrastructure.adapter.out.persistence;
 
+import com.pausa.api.config.infrastructure.adapter.out.persistence.ConfigDetailEntity;
 import jakarta.persistence.*;
 import java.time.Instant;
 
@@ -22,6 +23,10 @@ public class ElementEntity {
 
     @Column(name = "marca_id", nullable = false)
     private Long marcaId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "marca_id", insertable = false, updatable = false)
+    private ConfigDetailEntity marca;
 
     @Column(name = "categoria_id", nullable = false)
     private Long categoriaId;

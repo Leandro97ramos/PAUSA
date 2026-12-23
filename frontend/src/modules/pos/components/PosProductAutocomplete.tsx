@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Barcode, Loader2 } from 'lucide-react';
+import { AlertTriangle, Barcode, LayoutGrid, List, Loader2 } from 'lucide-react';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { resolvePriceForList, usePosProductSearch } from '../hooks/usePos';
 import { posService } from '../services/posService';
 import type { PosCatalogProduct } from '../types/pos.types';
+import { ProductThumbnail } from './ProductThumbnail';
 
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 200;
-const MAX_SUGGESTIONS = 10;
+const MAX_SUGGESTIONS = 20;
+
+type ViewMode = 'list' | 'grid';
 
 interface PosProductAutocompleteProps {
   inputRef: React.RefObject<HTMLInputElement>;
@@ -21,8 +24,9 @@ interface PosProductAutocompleteProps {
 /**
  * Buscador híbrido de POS:
  * - Escáner / EAN exacto + Enter: agrega directo al carrito y refoca.
- * - Texto predictivo (>= 2 chars, debounce 200 ms): despliega hasta 10 coincidencias
- *   con navegación completa por teclado (↑/↓/Enter/Esc) y alerta visual no bloqueante de stock.
+ * - Texto predictivo multi-token (>= 2 chars, debounce 200 ms): despliega hasta 20 coincidencias
+ *   con miniatura referenciada, toggle Lista / Grilla de variantes, navegación completa por teclado
+ *   (↑/↓/Enter/Esc) y alerta visual no bloqueante de stock (RN-POS-01..02).
  */
 export function PosProductAutocomplete({
   inputRef,
@@ -36,9 +40,11 @@ export function PosProductAutocomplete({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isSubmittingExact, setIsSubmittingExact] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
 
   const { data: brandsCatalogue } = useCatalogue('MARCAS', false);
   const brandNameById = useMemo(() => {
@@ -75,12 +81,13 @@ export function PosProductAutocomplete({
     setHighlightedIndex(-1);
   }, [debouncedQuery, items.length]);
 
-  // Mantener visible el ítem resaltado al navegar con flechas
+  // Mantener visible el ítem resaltado al navegar con flechas (lista o grilla)
   useEffect(() => {
-    if (highlightedIndex < 0 || !listRef.current) return;
-    const activeEl = listRef.current.children[highlightedIndex] as HTMLElement | undefined;
+    if (highlightedIndex < 0) return;
+    const container = viewMode === 'list' ? listRef.current : gridRef.current;
+    const activeEl = container?.children[highlightedIndex] as HTMLElement | undefined;
     activeEl?.scrollIntoView({ block: 'nearest' });
-  }, [highlightedIndex]);
+  }, [highlightedIndex, viewMode]);
 
   // Cerrar desplegable al hacer clic fuera
   useEffect(() => {
@@ -255,77 +262,212 @@ export function PosProductAutocomplete({
               Sin coincidencias para <span className="font-semibold text-slate-700">"{inputValue.trim()}"</span>.
             </div>
           ) : (
-            <ul
-              ref={listRef}
-              id="pos-autocomplete-listbox"
-              role="listbox"
-              className="max-h-80 divide-y divide-slate-100 overflow-y-auto"
-            >
-              {items.map((item, idx) => {
-                const isHighlighted = idx === highlightedIndex;
-                const price = resolvePriceForList(item, activeList);
-                const brandName = brandNameById.get(item.marca_config_id);
-                const isOutOfStock = item.stock_actual <= 0;
-                const isCritical = !isOutOfStock && item.stock_critico;
+            <>
+              {/* Encabezado compacto con toggle Lista / Grilla (Variantes con imagen) */}
+              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3.5 py-2">
+                <span className="text-[11px] font-medium text-slate-500">
+                  {items.length} {items.length === 1 ? 'resultado' : 'resultados'}
+                  {data && data.totalElements > items.length
+                    ? ` (de ${data.totalElements})`
+                    : ''}
+                  {' · '}Lista {activeList}
+                </span>
 
-                return (
-                  <li
-                    key={item.id}
-                    role="option"
-                    aria-selected={isHighlighted}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
+                <div
+                  className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm"
+                  role="group"
+                  aria-label="Cambiar vista de resultados"
+                >
+                  <button
+                    type="button"
                     onMouseDown={(e) => {
-                      // Evitar que el blur del input cierre antes del clic
                       e.preventDefault();
-                      handleChooseProduct(item);
+                      setViewMode('list');
                     }}
-                    className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-                      isHighlighted ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                    aria-pressed={viewMode === 'list'}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      viewMode === 'list'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {item.nombre}
-                      </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-                        <span className="font-mono">{item.codigo_barras}</span>
-                        {brandName && (
-                          <>
-                            <span>·</span>
-                            <span>{brandName}</span>
-                          </>
-                        )}
-                      </p>
-                    </div>
+                    <List className="h-3.5 w-3.5" />
+                    Lista
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setViewMode('grid');
+                    }}
+                    aria-pressed={viewMode === 'grid'}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      viewMode === 'grid'
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    Grilla
+                  </button>
+                </div>
+              </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
-                      {isOutOfStock ? (
-                        <span
-                          title="RN-POS-01: Se puede vender igual (genera alerta de auditoría)"
-                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
-                        >
-                          <AlertTriangle className="h-3 w-3" />
-                          Stock: {item.stock_actual}
-                        </span>
-                      ) : isCritical ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                          <AlertTriangle className="h-3 w-3" />
-                          Stock: {item.stock_actual}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          Stock: {item.stock_actual}
-                        </span>
-                      )}
+              {viewMode === 'list' ? (
+                <ul
+                  ref={listRef}
+                  id="pos-autocomplete-listbox"
+                  role="listbox"
+                  className="max-h-96 divide-y divide-slate-100 overflow-y-auto"
+                >
+                  {items.map((item, idx) => {
+                    const isHighlighted = idx === highlightedIndex;
+                    const price = resolvePriceForList(item, activeList);
+                    const brandName = brandNameById.get(item.marca_config_id);
+                    const isOutOfStock = item.stock_actual <= 0;
+                    const isCritical = !isOutOfStock && item.stock_critico;
 
-                      <span className="min-w-[4.5rem] text-right text-sm font-bold text-emerald-700">
-                        {formatCurrencyARS(price)}
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    return (
+                      <li
+                        key={item.id}
+                        role="option"
+                        aria-selected={isHighlighted}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        onMouseDown={(e) => {
+                          // Evitar que el blur del input cierre antes del clic
+                          e.preventDefault();
+                          handleChooseProduct(item);
+                        }}
+                        className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left transition-colors ${
+                          isHighlighted ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <ProductThumbnail
+                            src={item.imagen_url}
+                            alt={item.nombre}
+                            className="h-10 w-10"
+                            iconClassName="h-5 w-5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {item.nombre}
+                            </p>
+                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                              <span className="font-mono">{item.codigo_barras}</span>
+                              {brandName && (
+                                <>
+                                  <span>·</span>
+                                  <span>{brandName}</span>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          {isOutOfStock ? (
+                            <span
+                              title="RN-POS-01: Se puede vender igual (genera alerta de auditoría)"
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"
+                            >
+                              <AlertTriangle className="h-3 w-3" />
+                              Stock: {item.stock_actual}
+                            </span>
+                          ) : isCritical ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              <AlertTriangle className="h-3 w-3" />
+                              Stock: {item.stock_actual}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                              Stock: {item.stock_actual}
+                            </span>
+                          )}
+
+                          <span className="min-w-[4.5rem] text-right text-sm font-bold text-emerald-700">
+                            {formatCurrencyARS(price)}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div
+                  ref={gridRef}
+                  id="pos-autocomplete-listbox"
+                  role="listbox"
+                  className="grid max-h-[28rem] grid-cols-2 gap-2.5 overflow-y-auto p-3 sm:grid-cols-3 md:grid-cols-4"
+                >
+                  {items.map((item, idx) => {
+                    const isHighlighted = idx === highlightedIndex;
+                    const price = resolvePriceForList(item, activeList);
+                    const isOutOfStock = item.stock_actual <= 0;
+                    const isCritical = !isOutOfStock && item.stock_critico;
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isHighlighted}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleChooseProduct(item);
+                        }}
+                        className={`flex flex-col rounded-xl border p-2.5 text-left transition-all ${
+                          isHighlighted
+                            ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500'
+                            : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <ProductThumbnail
+                          src={item.imagen_url}
+                          alt={item.nombre}
+                          className="mb-2 h-24 w-full"
+                          iconClassName="h-8 w-8"
+                        />
+
+                        <p className="line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug text-slate-900">
+                          {item.nombre}
+                        </p>
+
+                        <div className="mt-2 flex items-center justify-between gap-1">
+                          <span className="text-sm font-bold text-emerald-700">
+                            {formatCurrencyARS(price)}
+                          </span>
+
+                          {isOutOfStock ? (
+                            <span
+                              title="RN-POS-01: Se puede vender igual (genera alerta de auditoría)"
+                              className="inline-flex items-center gap-0.5 rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              {item.stock_actual}
+                            </span>
+                          ) : isCritical ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              {item.stock_actual}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              Stk: {item.stock_actual}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="mt-1 truncate font-mono text-[10px] text-slate-400">
+                          {item.codigo_barras}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

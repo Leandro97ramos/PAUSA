@@ -14,6 +14,7 @@ export interface PosCatalogProduct {
   marca_config_id: number;
   categoria_config_id: number;
   unidad_config_id: number;
+  imagen_url: string | null;
   precio_costo: number;
   precio_lista_1: number;
   stock_actual: number;

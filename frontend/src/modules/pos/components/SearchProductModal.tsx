@@ -4,6 +4,7 @@ import { DynamicSelect } from '../../../shared/components/DynamicSelect';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { resolvePriceForList, usePosProductSearch, useShowPosCostColumn } from '../hooks/usePos';
 import type { PosCatalogProduct } from '../types/pos.types';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface SearchProductModalProps {
   isOpen: boolean;
@@ -188,7 +189,17 @@ export function SearchProductModal({
                       <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
                         {item.codigo_barras}
                       </td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-900">{item.nombre}</td>
+                      <td className="px-4 py-2.5 font-semibold text-slate-900">
+                        <div className="flex items-center gap-2.5">
+                          <ProductThumbnail
+                            src={item.imagen_url}
+                            alt={item.nombre}
+                            className="h-9 w-9"
+                            iconClassName="h-4 w-4"
+                          />
+                          <span>{item.nombre}</span>
+                        </div>
+                      </td>
                       <td className="px-4 py-2.5 text-right">
                         <span
                           className={`rounded-full px-2 py-0.5 text-xs font-semibold ${

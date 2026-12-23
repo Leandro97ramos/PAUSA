@@ -80,13 +80,8 @@ public class InventoryPersistenceAdapter implements
             int page,
             int size
     ) {
-        Page<ProductEntity> result = productRepository.search(
-                companyId,
-                filter.query(),
-                filter.categoriaConfigId(),
-                filter.marcaConfigId(),
-                filter.soloStockCritico(),
-                filter.includeHidden(),
+        Page<ProductEntity> result = productRepository.findAll(
+                ProductSearchSpecification.build(companyId, filter),
                 PageRequest.of(page, size)
         );
         List<Product> items = result.getContent().stream().map(this::toProductDomain).toList();

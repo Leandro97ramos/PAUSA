@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { ProductThumbnail } from '../../pos/components/ProductThumbnail';
 import { BulkPriceUpdateModal } from '../components/BulkPriceUpdateModal';
 import { ImportCsvModal } from '../components/ImportCsvModal';
 import { ProductDrawer } from '../components/ProductDrawer';
@@ -215,10 +216,18 @@ export function InventoryPage() {
                       <button
                         type="button"
                         onClick={() => setDrawerProduct(item)}
-                        className="text-left hover:underline"
+                        className="flex items-center gap-3 text-left hover:underline"
                       >
-                        <p className="font-semibold text-slate-900">{item.nombre}</p>
-                        <p className="font-mono text-xs text-slate-500">{item.codigo_barras}</p>
+                        <ProductThumbnail
+                          src={item.imagen_url}
+                          alt={item.nombre}
+                          className="h-10 w-10"
+                          iconClassName="h-5 w-5"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900">{item.nombre}</p>
+                          <p className="font-mono text-xs text-slate-500">{item.codigo_barras}</p>
+                        </div>
                       </button>
                     </td>
                     <td className="p-3 text-slate-600">{formatCurrencyARS(item.precio_costo)}</td>
