@@ -83,8 +83,8 @@ export function ChangeCalculator({
           </label>
           <input
             type="number"
-            min="0"
-            step="0.01"
+            min={0}
+            step={1}
             value={cashTenderedInput}
             onChange={(e) => onCashTenderedChange(e.target.value)}
             placeholder={String(cashDue)}

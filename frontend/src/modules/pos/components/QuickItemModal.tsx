@@ -9,15 +9,13 @@ interface QuickItemModalProps {
 
 export function QuickItemModal({ isOpen, onAddQuickItem, onClose }: QuickItemModalProps) {
   const [descripcion, setDescripcion] = useState('');
-  const [precio, setPrecio] = useState('');
-  const [cantidad, setCantidad] = useState('1');
+  const [monto, setMonto] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setDescripcion('');
-      setPrecio('');
-      setCantidad('1');
+      setMonto('');
       setErrorMsg(null);
     }
   }, [isOpen]);
@@ -28,19 +26,19 @@ export function QuickItemModal({ isOpen, onAddQuickItem, onClose }: QuickItemMod
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedPrice = Number(precio);
-    const parsedQty = Number(cantidad) || 1;
+    const parsedAmount = Number(monto);
 
     if (!descripcion.trim()) {
       setErrorMsg('Ingresá una descripción breve del artículo rápido.');
       return;
     }
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      setErrorMsg('El precio debe ser mayor a $0.');
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setErrorMsg('El monto debe ser mayor a $0.');
       return;
     }
 
-    onAddQuickItem(descripcion.trim(), parsedPrice, parsedQty);
+    // Artículo Rápido (F10): siempre se persiste con cantidad fija = 1
+    onAddQuickItem(descripcion.trim(), parsedAmount, 1);
     onClose();
   };
 
@@ -69,7 +67,7 @@ export function QuickItemModal({ isOpen, onAddQuickItem, onClose }: QuickItemMod
           )}
 
           <p className="text-xs text-slate-500">
-            Se cobrará en esta venta y quedará en la bandeja de conciliación F10 como{' '}
+            Se cobrará por el monto total indicado y quedará en la bandeja de conciliación F10 como{' '}
             <strong>En espera</strong> para imputar luego a productos o cerrar como Venta Suelta.
           </p>
 
@@ -88,34 +86,20 @@ export function QuickItemModal({ isOpen, onAddQuickItem, onClose }: QuickItemMod
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Precio Unitario ($) *
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={precio}
-                onChange={(e) => setPrecio(e.target.value)}
-                placeholder="3500.00"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold focus:border-amber-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Cantidad *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={cantidad}
-                onChange={(e) => setCantidad(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-semibold focus:border-amber-500 focus:outline-none"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Monto ($) *
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              value={monto}
+              onChange={(e) => setMonto(e.target.value)}
+              placeholder="5000.00"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold focus:border-amber-500 focus:outline-none"
+            />
           </div>
 
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">

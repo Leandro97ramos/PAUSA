@@ -228,8 +228,8 @@ export function QuickMovementModal({
                 </label>
                 <input
                   type="number"
-                  step="0.01"
-                  min="0.01"
+                  step={1}
+                  min={1}
                   required
                   autoFocus
                   value={monto}
@@ -237,7 +237,7 @@ export function QuickMovementModal({
                     setMonto(e.target.value);
                     setInsufficientCashWarning(null);
                   }}
-                  placeholder="0.00"
+                  placeholder="0"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold text-slate-900 focus:border-emerald-500 focus:outline-none"
                 />
                 {!esIngreso && (

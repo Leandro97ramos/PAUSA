@@ -274,4 +274,116 @@ class SaleServiceTest {
         verify(posInventoryPort).restoreStockAtomically(eq(1001L), eq(1L), qtyCaptor.capture());
         assertThat(qtyCaptor.getValue()).isEqualByComparingTo("1.00");
     }
+
+    @Test
+    void shouldPersistQuickItemF10WithFixedQuantityOneAndAmountOnly() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(activeShiftPort.requireOpenShift(1L, 1L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(105L, 1L, 1L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(12L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        12L, "METODOS_PAGO", "EFECTIVO", "Efectivo", true, Map.of()
+                )));
+        when(saleRepository.save(any())).thenAnswer(inv -> {
+            Sale s = inv.getArgument(0);
+            List<SaleItem> withIds = List.of(new SaleItem(
+                    701L, 905L, null, null,
+                    s.items().get(0).descripcionManual(), true, 1,
+                    s.items().get(0).cantidad(), s.items().get(0).precioUnitarioAplicado(),
+                    s.items().get(0).descuento(), BigDecimal.ZERO, s.items().get(0).subtotal()
+            ));
+            return new Sale(
+                    905L, s.companyId(), s.turnoId(), s.userId(), s.clienteId(),
+                    s.nroComprobante(), s.total(), s.estado(), s.fecha(), withIds, s.pagos()
+            );
+        });
+
+        // Incluso si llega cantidad null o distinta en un ítem F10, se persiste cantidad = 1 y monto = $5000
+        var result = saleService.processSale(new ProcessSaleUseCase.ProcessSaleCommand(
+                null,
+                null,
+                1,
+                List.of(new ProcessSaleUseCase.SaleItemInput(
+                        null, "Varios rápido", true, 1, null, new BigDecimal("5000.00"), BigDecimal.ZERO
+                )),
+                List.of(new ProcessSaleUseCase.SalePaymentInput(12L, new BigDecimal("5000.00")))
+        ));
+
+        assertThat(result.sale().total()).isEqualByComparingTo("5000.00");
+        assertThat(result.sale().items().get(0).cantidad()).isEqualByComparingTo("1.0000");
+        assertThat(result.sale().items().get(0).subtotal()).isEqualByComparingTo("5000.00");
+        verify(quickSaleRepository).createPending(eq(701L), argThat(m -> m.compareTo(new BigDecimal("5000.00")) == 0));
+    }
+
+    @Test
+    void shouldDeductExactSubtotalForIntegerQuantityInQuickSaleReconciliation_2x2000From5000Leaves1000() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+
+        QuickSalePending pending5000 = new QuickSalePending(
+                55L, 701L, 905L, 1L, Instant.now(), "Varios F10",
+                new BigDecimal("5000.0000"), new BigDecimal("5000.0000"),
+                QuickSalePending.QuickSaleStatus.EN_ESPERA, null, null, List.of()
+        );
+        when(quickSaleRepository.findQuickSaleByIdAndCompanyId(55L, 1L)).thenReturn(Optional.of(pending5000));
+        when(quickSaleRepository.saveReconciliation(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(posInventoryPort.requireProductSnapshot(301L, 1L))
+                .thenReturn(new PosInventoryPort.ProductPosSnapshot(
+                        301L, "779111", "Agua Mineral 500ml",
+                        new BigDecimal("1200.0000"), new BigDecimal("10.0000"), new BigDecimal("2.0000"), true
+                ));
+        when(posInventoryPort.deductStockAtomically(eq(301L), eq(1L), any()))
+                .thenReturn(new PosInventoryPort.StockDeductionResult(
+                        301L, "Agua Mineral 500ml", new BigDecimal("8.0000"), new BigDecimal("2.0000"), false, null
+                ));
+
+        // 2 aguas minerales de $2.000 c/u = $4.000 -> brecha pendiente pasa de $5.000 a $1.000
+        var partialResult = saleService.reconcile(
+                55L,
+                new ReconcileQuickSaleUseCase.ReconcileCommand(
+                        ReconcileQuickSaleUseCase.ReconcileAction.VINCULAR_PRODUCTOS,
+                        List.of(new ReconcileQuickSaleUseCase.ImputationInput(
+                                301L, new BigDecimal("2"), new BigDecimal("4000.00")
+                        ))
+                )
+        );
+
+        assertThat(partialResult.quickSale().estado()).isEqualTo(QuickSalePending.QuickSaleStatus.EN_ESPERA);
+        assertThat(partialResult.quickSale().saldoPendiente()).isEqualByComparingTo("1000.00");
+        assertThat(partialResult.quickSale().imputaciones()).hasSize(1);
+        assertThat(partialResult.quickSale().imputaciones().get(0).cantidad()).isEqualByComparingTo("2");
+        assertThat(partialResult.quickSale().imputaciones().get(0).montoImputado()).isEqualByComparingTo("4000.00");
+
+        ArgumentCaptor<BigDecimal> stockQtyCaptor = ArgumentCaptor.forClass(BigDecimal.class);
+        verify(posInventoryPort).deductStockAtomically(eq(301L), eq(1L), stockQtyCaptor.capture());
+        assertThat(stockQtyCaptor.getValue()).isEqualByComparingTo("2.0000");
+
+        // Imputar los $1.000 restantes -> pasa a CONCILIADA con brecha $0
+        when(quickSaleRepository.findQuickSaleByIdAndCompanyId(55L, 1L))
+                .thenReturn(Optional.of(partialResult.quickSale()));
+        when(posInventoryPort.requireProductSnapshot(302L, 1L))
+                .thenReturn(new PosInventoryPort.ProductPosSnapshot(
+                        302L, "779222", "Turrón",
+                        new BigDecimal("600.0000"), new BigDecimal("20.0000"), new BigDecimal("5.0000"), true
+                ));
+        when(posInventoryPort.deductStockAtomically(eq(302L), eq(1L), any()))
+                .thenReturn(new PosInventoryPort.StockDeductionResult(
+                        302L, "Turrón", new BigDecimal("19.0000"), new BigDecimal("5.0000"), false, null
+                ));
+
+        var finalResult = saleService.reconcile(
+                55L,
+                new ReconcileQuickSaleUseCase.ReconcileCommand(
+                        ReconcileQuickSaleUseCase.ReconcileAction.VINCULAR_PRODUCTOS,
+                        List.of(new ReconcileQuickSaleUseCase.ImputationInput(
+                                302L, new BigDecimal("1"), new BigDecimal("1000.00")
+                        ))
+                )
+        );
+
+        assertThat(finalResult.quickSale().estado()).isEqualTo(QuickSalePending.QuickSaleStatus.CONCILIADA);
+        assertThat(finalResult.quickSale().saldoPendiente()).isEqualByComparingTo("0.00");
+        assertThat(finalResult.quickSale().imputaciones()).hasSize(2);
+    }
 }

@@ -512,7 +512,9 @@ export function POSContainer() {
         onUpdateQuantity={(key, qty) =>
           updateActiveTab((t) => ({
             ...t,
-            items: t.items.map((i) => (i.lineKey === key ? { ...i, cantidad: qty } : i)),
+            items: t.items.map((i) =>
+              i.lineKey === key ? { ...i, cantidad: i.es_rapido ? 1 : Math.max(1, Math.round(qty)) } : i
+            ),
           }))
         }
         onUpdateUnitPrice={(key, price) =>
@@ -665,7 +667,7 @@ export function POSContainer() {
 
       <QuickItemModal
         isOpen={quickItemModalOpen}
-        onAddQuickItem={(descripcion, precioUnitario, cantidad) => {
+        onAddQuickItem={(descripcion, precioUnitario) => {
           updateActiveTab((tab) => ({
             ...tab,
             items: [
@@ -676,7 +678,7 @@ export function POSContainer() {
                 nombre: descripcion,
                 es_rapido: true,
                 nro_lista: tab.nroLista,
-                cantidad,
+                cantidad: 1,
                 precio_unitario: precioUnitario,
                 descuento: 0,
               },

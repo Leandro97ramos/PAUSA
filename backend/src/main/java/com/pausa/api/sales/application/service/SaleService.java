@@ -92,13 +92,16 @@ public class SaleService implements
         BigDecimal calculatedTotal = BigDecimal.ZERO;
 
         for (SaleItemInput input : command.items()) {
-            if (input.cantidad() == null || input.cantidad().compareTo(BigDecimal.ZERO) <= 0) {
+            if (!input.esRapido() && (input.cantidad() == null || input.cantidad().compareTo(BigDecimal.ZERO) <= 0)) {
                 throw new SaleValidationException("POS_INVALID_QUANTITY", "La cantidad debe ser mayor a cero");
             }
             if (input.precioUnitario() == null || input.precioUnitario().compareTo(BigDecimal.ZERO) < 0) {
                 throw new SaleValidationException("POS_INVALID_PRICE", "El precio unitario no puede ser negativo");
             }
-            BigDecimal qty = input.cantidad().setScale(4, RoundingMode.HALF_UP);
+            // Artículo Rápido (F10): se registra por monto único con cantidad fija = 1
+            BigDecimal qty = input.esRapido()
+                    ? BigDecimal.ONE.setScale(4, RoundingMode.HALF_UP)
+                    : input.cantidad().setScale(4, RoundingMode.HALF_UP);
             BigDecimal unitPrice = input.precioUnitario().setScale(4, RoundingMode.HALF_UP);
             BigDecimal discount = input.descuento() != null
                     ? input.descuento().setScale(4, RoundingMode.HALF_UP)

@@ -53,41 +53,57 @@ export function ProductTable({
                   </span>
                 </td>
                 <td className="px-4 py-2.5">
-                  <div className="flex items-center justify-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateQuantity(item.lineKey, Math.max(0.25, item.cantidad - 1))}
-                      className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
-                    >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={item.cantidad}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        if (Number.isFinite(val) && val > 0) {
-                          onUpdateQuantity(item.lineKey, val);
+                  {item.es_rapido ? (
+                    <div className="flex items-center justify-center">
+                      <span
+                        title="Los artículos rápidos F10 se registran por monto único (cantidad fija 1)"
+                        className="rounded bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800"
+                      >
+                        1
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        type="button"
+                        disabled={item.cantidad <= 1}
+                        onClick={() =>
+                          onUpdateQuantity(item.lineKey, Math.max(1, Math.round(item.cantidad) - 1))
                         }
-                      }}
-                      className="w-16 rounded border border-slate-300 px-2 py-1 text-center font-semibold"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onUpdateQuantity(item.lineKey, item.cantidad + 1)}
-                      className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </div>
+                        className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={item.cantidad}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          if (Number.isFinite(val) && val >= 1) {
+                            onUpdateQuantity(item.lineKey, val);
+                          }
+                        }}
+                        className="w-16 rounded border border-slate-300 px-2 py-1 text-center font-semibold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateQuantity(item.lineKey, Math.max(1, Math.round(item.cantidad)) + 1)
+                        }
+                        className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 text-right">
                   <input
                     type="number"
-                    min="0"
-                    step="0.01"
+                    min={0}
+                    step={1}
                     value={item.precio_unitario}
                     onChange={(e) => {
                       const val = parseFloat(e.target.value);
@@ -101,8 +117,8 @@ export function ProductTable({
                 <td className="px-4 py-2.5 text-right">
                   <input
                     type="number"
-                    min="0"
-                    step="0.01"
+                    min={0}
+                    step={1}
                     value={item.descuento}
                     onChange={(e) => {
                       const val = parseFloat(e.target.value);

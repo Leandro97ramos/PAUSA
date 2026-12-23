@@ -197,8 +197,8 @@ export function CombinedPaymentModal({
               </select>
               <input
                 type="number"
-                step="0.01"
-                min="0.01"
+                step={1}
+                min={1}
                 max={remainingBalance}
                 value={legAmountInput}
                 onChange={(e) => setLegAmountInput(e.target.value)}

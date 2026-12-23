@@ -18,40 +18,52 @@ import { StockAlerts } from '../components/StockAlerts';
 import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
 import type { ProductItem, StockStatus } from '../types/inventory.types';
 
+type StockFilter = 'TODOS' | 'CRITICOS' | 'SIN_STOCK';
+
 function isCriticalStock(item: ProductItem): boolean {
-  return item.stock_critico || item.stock_actual <= 0 || item.stock_actual <= item.stock_minimo;
+  return (
+    item.stock_minimo != null &&
+    item.stock_minimo > 0 &&
+    item.stock_actual <= item.stock_minimo
+  );
+}
+
+function isOutOfStock(item: ProductItem): boolean {
+  return item.stock_actual <= 0;
 }
 
 function resolveStockStatus(item: ProductItem): StockStatus {
-  if (item.stock_actual <= 0) return 'SIN_STOCK';
+  if (isOutOfStock(item)) return 'SIN_STOCK';
   if (isCriticalStock(item)) return 'CRITICO';
   return 'NORMAL';
 }
 
 export function InventoryPage() {
   const [search, setSearch] = useState('');
-  const [criticalOnly, setCriticalOnly] = useState(false);
+  const [stockFilter, setStockFilter] = useState<StockFilter>('TODOS');
   const [includeHidden, setIncludeHidden] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [drawerProduct, setDrawerProduct] = useState<ProductItem | null | undefined>(undefined);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showImportCsvModal, setShowImportCsvModal] = useState(false);
 
-  const { data, isLoading, isError, error } = useInventoryList(
-    search,
-    criticalOnly,
-    includeHidden
-  );
+  const { data, isLoading, isError, error } = useInventoryList(search, false, includeHidden);
   const deactivateProduct = useDeactivateProduct();
 
   const items = data?.items ?? [];
-  const selectedProducts = items.filter((item) => selectedIds.includes(item.id));
+  const filteredItems = items.filter((item) => {
+    if (stockFilter === 'CRITICOS') return isCriticalStock(item);
+    if (stockFilter === 'SIN_STOCK') return isOutOfStock(item);
+    return true;
+  });
+  const selectedProducts = filteredItems.filter((item) => selectedIds.includes(item.id));
   const valorizacionTotalStock = items.reduce(
     (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
     0
   );
   const cantidadCriticos = items.filter(isCriticalStock).length;
-  const cantidadSinStock = items.filter((item) => item.stock_actual <= 0).length;
+  const cantidadSinStock = items.filter(isOutOfStock).length;
+  const showSuggestedColumn = stockFilter !== 'TODOS';
 
   const toggleSelection = (id: number) => {
     setSelectedIds((prev) =>
@@ -60,10 +72,10 @@ export function InventoryPage() {
   };
 
   const toggleAll = () => {
-    if (selectedIds.length === items.length) {
+    if (selectedIds.length === filteredItems.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(items.map((i) => i.id));
+      setSelectedIds(filteredItems.map((i) => i.id));
     }
   };
 
@@ -146,18 +158,42 @@ export function InventoryPage() {
             className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => setCriticalOnly((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
-            criticalOnly
-              ? 'border-amber-400 bg-amber-100 text-amber-900'
-              : 'border-slate-300 bg-white text-slate-700'
-          }`}
-        >
-          <AlertTriangle className="h-3.5 w-3.5" />
-          Solo Stock Crítico
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por stock">
+          <button
+            type="button"
+            onClick={() => setStockFilter('TODOS')}
+            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              stockFilter === 'TODOS'
+                ? 'border-slate-900 bg-slate-900 text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Todos ({items.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStockFilter('CRITICOS')}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              stockFilter === 'CRITICOS'
+                ? 'border-amber-500 bg-amber-100 text-amber-900'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50'
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            Críticos ({cantidadCriticos})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStockFilter('SIN_STOCK')}
+            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              stockFilter === 'SIN_STOCK'
+                ? 'border-rose-500 bg-rose-100 text-rose-900'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-rose-50'
+            }`}
+          >
+            Sin stock ({cantidadSinStock})
+          </button>
+        </div>
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input
             type="checkbox"
@@ -176,8 +212,12 @@ export function InventoryPage() {
           <p className="p-6 text-sm text-rose-600">
             {error instanceof Error ? error.message : 'Error al cargar inventario'}
           </p>
-        ) : items.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">No hay productos cargados aún.</p>
+        ) : filteredItems.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">
+            {items.length === 0
+              ? 'No hay productos cargados aún.'
+              : 'No hay productos para el filtro seleccionado.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -186,7 +226,7 @@ export function InventoryPage() {
                   <th className="p-3">
                     <input
                       type="checkbox"
-                      checked={selectedIds.length === items.length && items.length > 0}
+                      checked={selectedIds.length === filteredItems.length && filteredItems.length > 0}
                       onChange={toggleAll}
                     />
                   </th>
@@ -195,12 +235,16 @@ export function InventoryPage() {
                   <th className="p-3">Lista 1</th>
                   <th className="p-3">Stock</th>
                   <th className="p-3">Estado</th>
+                  {showSuggestedColumn && <th className="p-3">Sugerido a pedir</th>}
                   <th className="p-3">Antig. Precio</th>
                   <th className="p-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {items.map((item) => (
+                {filteredItems.map((item) => {
+                  const suggestedQty =
+                    item.stock_ideal > 0 ? Math.max(0, item.stock_ideal - item.stock_actual) : null;
+                  return (
                   <tr
                     key={item.id}
                     className={`hover:bg-slate-50 ${!item.visible ? 'opacity-50' : ''}`}
@@ -242,6 +286,11 @@ export function InventoryPage() {
                         stockIdeal={item.stock_ideal}
                       />
                     </td>
+                    {showSuggestedColumn && (
+                      <td className="p-3 text-xs font-semibold text-slate-700">
+                        {suggestedQty !== null ? `${suggestedQty} u.` : '—'}
+                      </td>
+                    )}
                     <td className="p-3 text-xs text-slate-600">
                       {item.dias_desde_cambio_precio} días
                     </td>
@@ -281,7 +330,8 @@ export function InventoryPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

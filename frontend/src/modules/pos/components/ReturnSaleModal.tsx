@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { DynamicSelect } from '../../../shared/components/DynamicSelect';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
@@ -33,7 +33,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
 
       const initialQty: Record<number, number> = {};
       for (const item of sale.items) {
-        const remaining = Math.max(0, Number(item.cantidad) - Number(item.cantidad_devuelta));
+        const remaining = Math.max(0, Math.round(Number(item.cantidad) - Number(item.cantidad_devuelta)));
         initialQty[item.id] = remaining;
       }
       setReturnQuantities(initialQty);
@@ -55,8 +55,8 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
 
   const selectedLines = (sale?.items ?? [])
     .map((item) => {
-      const available = Math.max(0, Number(item.cantidad) - Number(item.cantidad_devuelta));
-      const qty = Math.min(available, Math.max(0, returnQuantities[item.id] ?? 0));
+      const available = Math.max(0, Math.round(Number(item.cantidad) - Number(item.cantidad_devuelta)));
+      const qty = Math.min(available, Math.max(0, Math.trunc(returnQuantities[item.id] ?? 0)));
       const unitNet = Number(item.subtotal) / Number(item.cantidad);
       const montoReintegro = Math.round(qty * unitNet * 100) / 100;
       return {
@@ -201,32 +201,61 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
                   {sale.items.map((item) => {
                     const available = Math.max(
                       0,
-                      Number(item.cantidad) - Number(item.cantidad_devuelta)
+                      Math.round(Number(item.cantidad) - Number(item.cantidad_devuelta))
                     );
                     const val = returnQuantities[item.id] ?? 0;
                     return (
                       <tr key={item.id}>
                         <td className="px-3 py-2 font-medium text-slate-900">{item.nombre}</td>
                         <td className="px-3 py-2 text-center text-xs text-slate-600">
-                          {item.cantidad} / <strong>{available}</strong>
+                          {Math.round(Number(item.cantidad))} / <strong>{available}</strong>
                         </td>
-                        <td className="px-3 py-2 text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            max={available}
-                            step="0.01"
-                            disabled={available <= 0}
-                            value={val}
-                            onChange={(e) => {
-                              const next = Math.min(
-                                available,
-                                Math.max(0, parseFloat(e.target.value || '0') || 0)
-                              );
-                              setReturnQuantities((prev) => ({ ...prev, [item.id]: next }));
-                            }}
-                            className="w-20 rounded border border-slate-300 px-2 py-1 text-center font-semibold disabled:bg-slate-100"
-                          />
+                        <td className="px-3 py-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              disabled={available <= 0 || val <= 0}
+                              onClick={() =>
+                                setReturnQuantities((prev) => ({
+                                  ...prev,
+                                  [item.id]: Math.max(0, val - 1),
+                                }))
+                              }
+                              className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              max={available}
+                              step={1}
+                              disabled={available <= 0}
+                              value={val}
+                              onChange={(e) => {
+                                const parsed = parseInt(e.target.value || '0', 10);
+                                const next = Math.min(
+                                  available,
+                                  Math.max(0, Number.isFinite(parsed) ? parsed : 0)
+                                );
+                                setReturnQuantities((prev) => ({ ...prev, [item.id]: next }));
+                              }}
+                              className="w-16 rounded border border-slate-300 px-2 py-1 text-center font-semibold disabled:bg-slate-100"
+                            />
+                            <button
+                              type="button"
+                              disabled={available <= 0 || val >= available}
+                              onClick={() =>
+                                setReturnQuantities((prev) => ({
+                                  ...prev,
+                                  [item.id]: Math.min(available, val + 1),
+                                }))
+                              }
+                              className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
                         </td>
                         <td className="px-3 py-2 text-right font-semibold text-slate-800">
                           {formatCurrencyARS(item.subtotal)}

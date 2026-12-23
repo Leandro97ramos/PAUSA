@@ -65,9 +65,15 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
   ]);
   const [priceZeroCostWarning, setPriceZeroCostWarning] = useState<string | null>(null);
 
-  const [stockActual, setStockActual] = useState(String(product?.stock_actual ?? 0));
-  const [stockMinimo, setStockMinimo] = useState(String(product?.stock_minimo ?? 0));
-  const [stockIdeal, setStockIdeal] = useState(String(product?.stock_ideal ?? 0));
+  const [stockActual, setStockActual] = useState(
+    String(Math.round(Number(product?.stock_actual ?? 0)))
+  );
+  const [stockMinimo, setStockMinimo] = useState(
+    String(Math.round(Number(product?.stock_minimo ?? 0)))
+  );
+  const [stockIdeal, setStockIdeal] = useState(
+    String(Math.round(Number(product?.stock_ideal ?? 0)))
+  );
   const [ubicacion, setUbicacion] = useState(product?.ubicacion ?? '');
   const [proveedorId, setProveedorId] = useState<number | null>(product?.proveedor_id ?? null);
 
@@ -213,9 +219,9 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       listas_precios: listasPrecios,
     };
     const logistica = {
-      stock_actual: Number(stockActual) || 0,
-      stock_minimo: Number(stockMinimo) || 0,
-      stock_ideal: Number(stockIdeal) || 0,
+      stock_actual: Math.max(0, Math.round(Number(stockActual) || 0)),
+      stock_minimo: Math.max(0, Math.round(Number(stockMinimo) || 0)),
+      stock_ideal: Math.max(0, Math.round(Number(stockIdeal) || 0)),
       ubicacion: ubicacion.trim() || undefined,
       proveedor_id: proveedorId,
     };
@@ -426,8 +432,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     </label>
                     <input
                       type="number"
-                      step="0.01"
-                      min="0"
+                      step={1}
+                      min={0}
                       required
                       value={precioCosto}
                       onChange={(e) => handleCostChange(e.target.value)}
@@ -499,8 +505,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       </label>
                       <input
                         type="number"
-                        step="0.01"
-                        min="0"
+                        step={1}
+                        min={0}
                         placeholder="0"
                         value={lista1DisplayValue}
                         onChange={(e) => handleFinalPriceChange(0, e.target.value)}
@@ -598,8 +604,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     <label className="block text-xs font-semibold text-slate-700">Stock Actual</label>
                     <input
                       type="number"
-                      step="0.01"
-                      min="0"
+                      step={1}
+                      min={0}
                       value={stockActual}
                       onChange={(e) => setStockActual(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -609,8 +615,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     <label className="block text-xs font-semibold text-slate-700">Stock Mínimo</label>
                     <input
                       type="number"
-                      step="0.01"
-                      min="0"
+                      step={1}
+                      min={0}
                       value={stockMinimo}
                       onChange={(e) => setStockMinimo(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -620,8 +626,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                     <label className="block text-xs font-semibold text-slate-700">Stock Ideal</label>
                     <input
                       type="number"
-                      step="0.01"
-                      min="0"
+                      step={1}
+                      min={0}
                       value={stockIdeal}
                       onChange={(e) => setStockIdeal(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"

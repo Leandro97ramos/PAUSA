@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CheckCircle2, Plus, Search, Trash2, X, Zap } from 'lucide-react';
+import { CheckCircle2, Minus, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { usePosMutations, usePosProductSearch, useQuickSalesQuery } from '../hooks/usePos';
 import type { PosCatalogProduct, QuickSalePendingRecord } from '../types/pos.types';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface QuickSaleReconciliationModalProps {
   isOpen: boolean;
@@ -13,7 +14,13 @@ interface DraftImputation {
   key: string;
   producto: PosCatalogProduct;
   cantidad: number;
-  monto_imputado: number;
+  precio_unitario: number;
+}
+
+function calcLineSubtotal(precioUnitario: number, cantidad: number): number {
+  const safePrice = Number.isFinite(precioUnitario) && precioUnitario > 0 ? precioUnitario : 0;
+  const safeQty = Number.isFinite(cantidad) && cantidad > 0 ? Math.trunc(cantidad) : 0;
+  return Math.round(safePrice * safeQty * 100) / 100;
 }
 
 function statusBadge(estado: QuickSalePendingRecord['estado']) {
@@ -42,7 +49,7 @@ export function QuickSaleReconciliationModal({
   const [alerts, setAlerts] = useState<string[]>([]);
 
   const { data: catalogSearch } = usePosProductSearch(
-    { q: productQuery, page: 0, size: 6 },
+    { q: productQuery, page: 0, size: 10 },
     isOpen && Boolean(selectedQuickSale) && productQuery.trim().length > 0
   );
 
@@ -59,20 +66,52 @@ export function QuickSaleReconciliationModal({
   };
 
   const addProductToImputation = (product: PosCatalogProduct) => {
-    setDraftImputations((prev) => [
-      ...prev,
-      {
-        key: `${product.id}-${Date.now()}`,
-        producto: product,
-        cantidad: 1,
-        monto_imputado: Number(product.precio_lista_1) || 0,
-      },
-    ]);
+    setErrorMsg(null);
+    setDraftImputations((prev) => {
+      const existingIdx = prev.findIndex((d) => d.producto.id === product.id);
+      if (existingIdx >= 0) {
+        const next = [...prev];
+        next[existingIdx] = {
+          ...next[existingIdx],
+          cantidad: next[existingIdx].cantidad + 1,
+        };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          key: `${product.id}-${Date.now()}`,
+          producto: product,
+          cantidad: 1,
+          precio_unitario: Number(product.precio_lista_1) || 0,
+        },
+      ];
+    });
     setProductQuery('');
   };
 
-  const sumDraft = draftImputations.reduce((acc, d) => acc + (Number(d.monto_imputado) || 0), 0);
-  const saldoPendiente = selectedQuickSale?.saldo_pendiente ?? 0;
+  const updateLineQuantity = (key: string, nextQty: number) => {
+    const safeQty = Math.max(1, Math.trunc(nextQty));
+    setDraftImputations((prev) =>
+      prev.map((d) => (d.key === key ? { ...d, cantidad: safeQty } : d))
+    );
+  };
+
+  const updateLineUnitPrice = (key: string, nextPrice: number) => {
+    const safePrice = Number.isFinite(nextPrice) && nextPrice >= 0 ? nextPrice : 0;
+    setDraftImputations((prev) =>
+      prev.map((d) => (d.key === key ? { ...d, precio_unitario: safePrice } : d))
+    );
+  };
+
+  const sumDraft =
+    Math.round(
+      draftImputations.reduce(
+        (acc, d) => acc + calcLineSubtotal(d.precio_unitario, d.cantidad),
+        0
+      ) * 100
+    ) / 100;
+  const saldoPendiente = Number(selectedQuickSale?.saldo_pendiente ?? 0);
   const resto = Math.round((saldoPendiente - sumDraft) * 100) / 100;
 
   const handleMarkLooseSale = async () => {
@@ -96,8 +135,17 @@ export function QuickSaleReconciliationModal({
       setErrorMsg('Agregá al menos 1 producto para imputar o elegí "Dejar como Venta Suelta".');
       return;
     }
+
+    const hasInvalidLine = draftImputations.some(
+      (d) => d.cantidad < 1 || calcLineSubtotal(d.precio_unitario, d.cantidad) <= 0
+    );
+    if (hasInvalidLine) {
+      setErrorMsg('Cada producto imputado debe tener cantidad entera ≥ 1 y precio unitario > $0.');
+      return;
+    }
+
     if (resto < 0) {
-      setErrorMsg('El monto imputado excede el saldo pendiente de la venta rápida.');
+      setErrorMsg('El total imputado excede el saldo pendiente de la venta rápida.');
       return;
     }
 
@@ -109,7 +157,7 @@ export function QuickSaleReconciliationModal({
           imputaciones: draftImputations.map((d) => ({
             producto_id: d.producto.id,
             cantidad: d.cantidad,
-            monto_imputado: d.monto_imputado,
+            monto_imputado: calcLineSubtotal(d.precio_unitario, d.cantidad),
           })),
         },
       });
@@ -161,21 +209,29 @@ export function QuickSaleReconciliationModal({
               </div>
             )}
 
-            {/* Cabecera con Monto Original y Resto ($0 verde / exceso rojo) */}
-            <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            {/* Cabecera con Monto Original, Total Imputado y Resto en vivo */}
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-4">
               <div>
-                <span className="text-xs text-slate-500">Descripción Venta #{selectedQuickSale.venta_id}</span>
+                <span className="text-xs text-slate-500">
+                  Venta #{selectedQuickSale.venta_id}
+                </span>
                 <p className="font-bold text-slate-900">{selectedQuickSale.descripcion_manual}</p>
               </div>
               <div>
-                <span className="text-xs text-slate-500">Monto Original / Pendiente</span>
-                <p className="text-base font-bold text-slate-900">
+                <span className="text-xs text-slate-500">Original / Pendiente</span>
+                <p className="text-sm font-bold text-slate-900">
                   {formatCurrencyARS(selectedQuickSale.monto_original)} /{' '}
-                  {formatCurrencyARS(selectedQuickSale.saldo_pendiente)}
+                  {formatCurrencyARS(saldoPendiente)}
                 </p>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-500">Resto por Imputar</span>
+              <div>
+                <span className="text-xs text-slate-500">Imputando Ahora</span>
+                <p className="text-base font-extrabold text-slate-900">
+                  {formatCurrencyARS(sumDraft)}
+                </p>
+              </div>
+              <div className="sm:text-right">
+                <span className="text-xs text-slate-500">Brecha Pendiente</span>
                 <p
                   className={`text-lg font-extrabold ${
                     resto === 0
@@ -187,6 +243,13 @@ export function QuickSaleReconciliationModal({
                 >
                   {formatCurrencyARS(resto)}
                 </p>
+                <span className="text-[11px] font-medium text-slate-500">
+                  {resto === 0
+                    ? 'Conciliación completa'
+                    : resto < 0
+                      ? 'Excede el pendiente'
+                      : 'Quedará en espera'}
+                </span>
               </div>
             </div>
 
@@ -197,23 +260,33 @@ export function QuickSaleReconciliationModal({
                 type="text"
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
-                placeholder="Buscar producto del catálogo para imputar (ej. Caramelos, Turrón)..."
+                placeholder="Buscar producto del catálogo para imputar (ej. Agua, Doritos, 779...)..."
                 className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
               />
               {productQuery.trim() && (catalogSearch?.items.length ?? 0) > 0 && (
-                <div className="mt-1 rounded-lg border border-slate-200 bg-white shadow-lg">
+                <div className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
                   {catalogSearch!.items.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => addProductToImputation(p)}
-                      className="flex w-full items-center justify-between px-4 py-2 text-left text-sm hover:bg-emerald-50"
+                      className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-emerald-50"
                     >
-                      <span>
-                        <strong>{p.nombre}</strong>{' '}
-                        <span className="font-mono text-xs text-slate-500">({p.codigo_barras})</span>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <ProductThumbnail
+                          src={p.imagen_url}
+                          alt={p.nombre}
+                          className="h-9 w-9"
+                          iconClassName="h-4 w-4"
+                        />
+                        <span className="min-w-0">
+                          <strong className="block truncate text-slate-900">{p.nombre}</strong>
+                          <span className="font-mono text-xs text-slate-500">
+                            {p.codigo_barras} · Stock: {p.stock_actual}
+                          </span>
+                        </span>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700">
                         <Plus className="h-3.5 w-3.5" />
                         {formatCurrencyARS(p.precio_lista_1)}
                       </span>
@@ -223,71 +296,107 @@ export function QuickSaleReconciliationModal({
               )}
             </div>
 
-            {/* Tabla 1..N productos a imputar */}
-            <div className="rounded-lg border border-slate-200">
+            {/* Tabla 1..N productos a imputar (mismo funcionamiento que el carrito POS) */}
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                   <tr>
                     <th className="px-4 py-2">Producto</th>
-                    <th className="px-4 py-2 text-center">Cantidad a descontar</th>
-                    <th className="px-4 py-2 text-right">Monto Imputado ($)</th>
+                    <th className="px-4 py-2 text-center">Cantidad</th>
+                    <th className="px-4 py-2 text-right">P. Unitario ($)</th>
+                    <th className="px-4 py-2 text-right">Subtotal</th>
                     <th className="px-4 py-2 text-right">Quitar</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {draftImputations.map((imp) => (
-                    <tr key={imp.key}>
-                      <td className="px-4 py-2 font-semibold text-slate-900">
-                        {imp.producto.nombre}
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          value={imp.cantidad}
-                          onChange={(e) => {
-                            const qty = Number(e.target.value) || 0;
-                            setDraftImputations((prev) =>
-                              prev.map((d) => (d.key === imp.key ? { ...d, cantidad: qty } : d))
-                            );
-                          }}
-                          className="w-20 rounded border border-slate-300 px-2 py-1 text-center"
-                        />
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <input
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          value={imp.monto_imputado}
-                          onChange={(e) => {
-                            const m = Number(e.target.value) || 0;
-                            setDraftImputations((prev) =>
-                              prev.map((d) =>
-                                d.key === imp.key ? { ...d, monto_imputado: m } : d
-                              )
-                            );
-                          }}
-                          className="w-28 rounded border border-slate-300 px-2 py-1 text-right font-semibold"
-                        />
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraftImputations((prev) => prev.filter((d) => d.key !== imp.key))
-                          }
-                          className="rounded p-1 text-slate-400 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {draftImputations.map((imp) => {
+                    const lineSubtotal = calcLineSubtotal(imp.precio_unitario, imp.cantidad);
+                    return (
+                      <tr key={imp.key}>
+                        <td className="px-4 py-2">
+                          <div className="flex items-center gap-2.5">
+                            <ProductThumbnail
+                              src={imp.producto.imagen_url}
+                              alt={imp.producto.nombre}
+                              className="h-9 w-9"
+                              iconClassName="h-4 w-4"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900">{imp.producto.nombre}</p>
+                              <p className="font-mono text-[11px] text-slate-500">
+                                {imp.producto.codigo_barras}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              disabled={imp.cantidad <= 1}
+                              onClick={() => updateLineQuantity(imp.key, imp.cantidad - 1)}
+                              className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              value={imp.cantidad}
+                              onChange={(e) => {
+                                const parsed = parseInt(e.target.value, 10);
+                                if (Number.isFinite(parsed) && parsed >= 1) {
+                                  updateLineQuantity(imp.key, parsed);
+                                }
+                              }}
+                              className="w-16 rounded border border-slate-300 px-2 py-1 text-center font-semibold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateLineQuantity(imp.key, imp.cantidad + 1)}
+                              className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={imp.precio_unitario}
+                            onChange={(e) => {
+                              const parsed = parseFloat(e.target.value);
+                              if (Number.isFinite(parsed) && parsed >= 0) {
+                                updateLineUnitPrice(imp.key, parsed);
+                              }
+                            }}
+                            className="w-24 rounded border border-slate-300 px-2 py-1 text-right font-semibold"
+                          />
+                        </td>
+                        <td className="px-4 py-2 text-right font-bold text-slate-900">
+                          {formatCurrencyARS(lineSubtotal)}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftImputations((prev) => prev.filter((d) => d.key !== imp.key))
+                            }
+                            className="rounded p-1 text-slate-400 hover:text-rose-600"
+                            title="Quitar producto"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {draftImputations.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500">
+                      <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500">
                         Buscá productos arriba para desglosar esta venta rápida o elegí "Dejar como
                         Venta Suelta".
                       </td>
@@ -317,7 +426,9 @@ export function QuickSaleReconciliationModal({
                 </button>
                 <button
                   type="button"
-                  disabled={reconcileQuickSale.isPending || resto < 0}
+                  disabled={
+                    reconcileQuickSale.isPending || draftImputations.length === 0 || resto < 0
+                  }
                   onClick={handleConfirmImputations}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
