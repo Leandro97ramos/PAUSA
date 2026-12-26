@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Ban,
   BookOpen,
@@ -22,7 +23,9 @@ import {
 import type { CustomerItem, SupplierItem } from '../types/contacts.types';
 
 export function ContactsPage() {
-  const [activeTab, setActiveTab] = useState<'customers' | 'suppliers'>('customers');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'suppliers' ? 'suppliers' : 'customers';
+  const [activeTab, setActiveTab] = useState<'customers' | 'suppliers'>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [soloConDeuda, setSoloConDeuda] = useState(false);
   const [includeHidden, setIncludeHidden] = useState(false);

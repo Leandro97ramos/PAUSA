@@ -1,5 +1,6 @@
 package com.pausa.api.inventory.application.service;
 
+import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
 import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
@@ -20,6 +21,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +41,8 @@ class InventoryServiceTest {
     @Mock
     private ConfigValidationPort configValidationPort;
     @Mock
+    private ConfigLookupPort configLookupPort;
+    @Mock
     private CurrentUserPort currentUserPort;
 
     private InventoryService service;
@@ -50,6 +54,7 @@ class InventoryServiceTest {
                 productRepository,
                 priceHistoryRepository,
                 configValidationPort,
+                configLookupPort,
                 currentUserPort
         );
     }
@@ -206,6 +211,40 @@ class InventoryServiceTest {
         Product updated = service.update(100L, updateCmd);
         assertThat(updated.getPrecioLista1()).isEqualByComparingTo("1455.00");
         assertThat(updated.listasPrecios().get(0).margenUtilidad()).isEqualByComparingTo("45.5000");
+    }
+
+    @Test
+    void shouldResolveCustomRoundingCodeFromConfigLookupPort() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(configLookupPort.findDetailByHeaderAndCode("UNIDADES_REDONDEO", "ARRIBA_50", 1L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        88L, "UNIDADES_REDONDEO", "ARRIBA_50", "Arriba $50", true,
+                        Map.of("direccion", "ARRIBA", "multiplo", 50)
+                )));
+
+        Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
+        when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
+        when(elementRepository.existsByCodigoBarrasAndIdNot("7790001", 10L)).thenReturn(false);
+        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1000 * 1.234 = 1234 -> ARRIBA múltiplo 50 = 1250.00
+        var updateCmd = new ManageProductUseCase.UpdateProductCommand(
+                1L,
+                new ManageProductUseCase.IdentityInput("7790001", "Coca 500ml", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("1000.00"),
+                        11L,
+                        RoundingRule.fromCode("ARRIBA_50"),
+                        List.of(new ManageProductUseCase.PriceListInput(1, new BigDecimal("23.40"), null))
+                ),
+                null,
+                "REDONDEO_CUSTOM"
+        );
+
+        Product updated = service.update(100L, updateCmd);
+        assertThat(updated.getPrecioLista1()).isEqualByComparingTo("1250.00");
     }
 
     private Product sampleProduct(Long id, Long version, BigDecimal costo, BigDecimal stockActual) {

@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { configService } from '../../modules/settings/services/configService';
 import type {
+  CreateConfigHeaderPayload,
   CreateConfigItemPayload,
   UpdateConfigItemPayload,
 } from '../../modules/settings/types/config.types';
+
+export function useConfigTypes() {
+  return useQuery({
+    queryKey: ['config', 'types'],
+    queryFn: configService.getTypes,
+    staleTime: 5 * 60_000,
+  });
+}
 
 export function useConfigHeaders() {
   return useQuery({
@@ -13,11 +22,26 @@ export function useConfigHeaders() {
   });
 }
 
-export function useCatalogue(headerCode: string, includeHidden = false) {
+export function useCreateConfigHeader() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateConfigHeaderPayload) => configService.createHeader(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['config', 'headers'] });
+    },
+  });
+}
+
+export function useCatalogue(
+  headerCode: string,
+  includeHidden = false,
+  enabled = true
+) {
   return useQuery({
     queryKey: ['config', 'catalogue', headerCode, includeHidden],
     queryFn: () => configService.getCatalogue(headerCode, includeHidden),
-    enabled: Boolean(headerCode),
+    enabled: Boolean(headerCode) && enabled,
     staleTime: 2 * 60_000,
   });
 }

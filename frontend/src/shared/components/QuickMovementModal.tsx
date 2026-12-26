@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, Clock, Save, X } from 'lucide-react';
 import { useShift } from '../../app/ShiftContext';
+import { CreatableConfigSelect } from '../../modules/settings/components/CreatableConfigSelect';
 import { useTreasuryMutations } from '../../modules/treasury/hooks/useTreasury';
+import { useCatalogue } from '../hooks/useSettings';
 import { ApiClientError } from '../services/apiClient';
 import { formatCurrencyARS } from '../utils/formatters';
-import { DynamicSelect } from './DynamicSelect';
 
 interface QuickMovementModalProps {
   isOpen: boolean;
@@ -19,28 +20,46 @@ export function QuickMovementModal({
 }: QuickMovementModalProps) {
   const { isShiftOpen, cashDashboard, showOpenShiftModal } = useShift();
   const { registerQuickMovement } = useTreasuryMutations();
+  const { data: destinosCatalogue } = useCatalogue('DESTINOS_CAJA', false);
+  const destinos = useMemo(() => destinosCatalogue?.items ?? [], [destinosCatalogue]);
 
   const [esIngreso, setEsIngreso] = useState<boolean>(defaultEsIngreso);
   const [monto, setMonto] = useState<string>('');
-  const [destino, setDestino] = useState<string>('CAJA_LOCAL');
+  const [destino, setDestino] = useState<string>('');
   const [descripcion, setDescripcion] = useState<string>('');
   const [motivoConfigId, setMotivoConfigId] = useState<number | null>(null);
   const [referenciaExterna, setReferenciaExterna] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [insufficientCashWarning, setInsufficientCashWarning] = useState<string | null>(null);
 
+  const pickDefaultDestino = (ingreso: boolean): string => {
+    const preferredCode = ingreso ? 'CAJA_LOCAL' : 'PROVEEDOR';
+    const found = destinos.find((d) => d.codigo === preferredCode);
+    if (found) return found.nombre;
+    return destinos[0]?.nombre ?? (ingreso ? 'Caja Local' : 'Proveedor');
+  };
+
   useEffect(() => {
     if (isOpen) {
       setEsIngreso(defaultEsIngreso);
       setMonto('');
-      setDestino(defaultEsIngreso ? 'CAJA_LOCAL' : 'PROVEEDOR');
+      setDestino(pickDefaultDestino(defaultEsIngreso));
       setDescripcion('');
       setMotivoConfigId(null);
       setReferenciaExterna('');
       setErrorMsg(null);
       setInsufficientCashWarning(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, defaultEsIngreso]);
+
+  useEffect(() => {
+    if (!isOpen || destinos.length === 0) return;
+    if (!destino) {
+      setDestino(pickDefaultDestino(esIngreso));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, destinos, destino]);
 
   if (!isOpen) {
     return null;
@@ -154,7 +173,7 @@ export function QuickMovementModal({
                 onClick={() => {
                   setEsIngreso(true);
                   setMotivoConfigId(null);
-                  setDestino('CAJA_LOCAL');
+                  setDestino(pickDefaultDestino(true));
                   setInsufficientCashWarning(null);
                 }}
                 className={`flex items-center justify-center gap-2 rounded-md py-2 text-sm font-bold transition ${
@@ -171,7 +190,7 @@ export function QuickMovementModal({
                 onClick={() => {
                   setEsIngreso(false);
                   setMotivoConfigId(null);
-                  setDestino('PROVEEDOR');
+                  setDestino(pickDefaultDestino(false));
                   setInsufficientCashWarning(null);
                 }}
                 className={`flex items-center justify-center gap-2 rounded-md py-2 text-sm font-bold transition ${
@@ -247,21 +266,16 @@ export function QuickMovementModal({
                 )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Destino / Origen *
-                </label>
-                <select
-                  value={destino}
-                  onChange={(e) => setDestino(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                >
-                  <option value="CAJA_LOCAL">Caja Local</option>
-                  <option value="PROVEEDOR">Proveedor</option>
-                  <option value="GASTOS_LOCAL">Insumos / Gastos Local</option>
-                  <option value="SOCIO">Socio / Dueño</option>
-                </select>
-              </div>
+              <CreatableConfigSelect
+                headerCode="DESTINOS_CAJA"
+                valueMode="name"
+                label="Destino / Origen"
+                value={destino || null}
+                onChange={(val) => setDestino(val ?? '')}
+                required
+                allowClear={false}
+                placeholder="Seleccionar o crear destino..."
+              />
             </div>
 
             {exceedsLiveCash && !insufficientCashWarning && (
@@ -290,16 +304,14 @@ export function QuickMovementModal({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <DynamicSelect
-                  headerCode={esIngreso ? 'MOTIVO_INGRESO' : 'MOTIVO_EGRESO'}
-                  label="Motivo catalogado (Opcional · RN-CAJ-03)"
-                  value={motivoConfigId}
-                  onChange={(id) => setMotivoConfigId(id)}
-                  allowQuickAdd={false}
-                  placeholder="Sin especificar (rápido)"
-                />
-              </div>
+              <CreatableConfigSelect
+                headerCode={esIngreso ? 'MOTIVO_INGRESO' : 'MOTIVO_EGRESO'}
+                valueMode="id"
+                label="Motivo catalogado (Opcional · RN-CAJ-03)"
+                value={motivoConfigId}
+                onChange={(id) => setMotivoConfigId(id)}
+                placeholder="Sin especificar (rápido)"
+              />
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">

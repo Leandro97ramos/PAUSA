@@ -367,20 +367,38 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
             return RoundingRule.none();
         }
         String norm = normalizeKey(rawRounding).replace(" ", "_").replace("-", "_");
-        return switch (norm) {
-            case "NINGUNO", "NINGUNA", "SIN_REDONDEO", "NONE" -> RoundingRule.none();
-            case "ARRIBA_DECENA", "DECENA_ARRIBA", "DECENA" ->
-                    new RoundingRule(RoundingRule.RoundingDirection.ARRIBA, RoundingRule.RoundingUnit.DECENA);
-            case "ABAJO_DECENA", "DECENA_ABAJO" ->
-                    new RoundingRule(RoundingRule.RoundingDirection.ABAJO, RoundingRule.RoundingUnit.DECENA);
-            case "ARRIBA_CENTENA", "CENTENA_ARRIBA", "CENTENA" ->
-                    new RoundingRule(RoundingRule.RoundingDirection.ARRIBA, RoundingRule.RoundingUnit.CENTENA);
-            case "ABAJO_CENTENA", "CENTENA_ABAJO" ->
-                    new RoundingRule(RoundingRule.RoundingDirection.ABAJO, RoundingRule.RoundingUnit.CENTENA);
-            default -> throw new IllegalArgumentException(
-                    "Valor de redondeo inválido: '" + rawRounding + "' (válidos: NINGUNO, ARRIBA_DECENA, ABAJO_DECENA, ARRIBA_CENTENA, ABAJO_CENTENA)"
-            );
-        };
+        Optional<RoundingRule> classic = RoundingRule.fromClassicCode(norm);
+        if (classic.isPresent()) {
+            return classic.get();
+        }
+
+        // Soporte para códigos personalizados creados en UNIDADES_REDONDEO (ej. ARRIBA_50)
+        try {
+            GetCatalogueQuery.CatalogueResult roundingCatalog = getCatalogueQuery.getCatalogue("UNIDADES_REDONDEO", false);
+            if (roundingCatalog != null && roundingCatalog.items() != null) {
+                for (ConfigDetail item : roundingCatalog.items()) {
+                    if (norm.equalsIgnoreCase(item.code()) || norm.equalsIgnoreCase(normalizeKey(item.name()).replace(" ", "_"))) {
+                        Map<String, Object> attrs = item.attribute();
+                        if (attrs != null && attrs.get("direccion") != null) {
+                            RoundingRule.RoundingDirection dir = RoundingRule.RoundingDirection.valueOf(
+                                    String.valueOf(attrs.get("direccion")).trim().toUpperCase(Locale.ROOT)
+                            );
+                            if (dir == RoundingRule.RoundingDirection.NINGUNO) {
+                                return RoundingRule.none();
+                            }
+                            int multiplo = new BigDecimal(String.valueOf(attrs.get("multiplo"))).intValueExact();
+                            return RoundingRule.of(dir, multiplo);
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Si no existe la cabecera o el formato es inválido, cae al error estándar
+        }
+
+        throw new IllegalArgumentException(
+                "Valor de redondeo inválido: '" + rawRounding + "' (válidos: NINGUNO, ARRIBA_DECENA, ABAJO_DECENA, ARRIBA_CENTENA, ABAJO_CENTENA o código de UNIDADES_REDONDEO)"
+        );
     }
 
     private BigDecimal extractSuggestedMargin(ConfigDetail categoria) {

@@ -27,13 +27,56 @@ public interface ConfigDetailJpaRepository extends JpaRepository<ConfigDetailEnt
             FROM ConfigDetailEntity d
             WHERE d.configHeaderId = :headerId
               AND UPPER(d.code) = UPPER(:code)
-              AND ((:companyId IS NULL AND d.companyId IS NULL) OR d.companyId = :companyId)
-              AND (:excludeId IS NULL OR d.id <> :excludeId)
+              AND d.companyId = :companyId
+              AND d.id <> :excludeId
             """)
-    boolean existsByHeaderAndScopeAndCode(
+    boolean existsByHeaderAndCodeForCompany(
             @Param("headerId") Long headerId,
             @Param("companyId") Long companyId,
             @Param("code") String code,
+            @Param("excludeId") Long excludeId
+    );
+
+    @Query("""
+            SELECT CASE WHEN COUNT(d) > 0 THEN TRUE ELSE FALSE END
+            FROM ConfigDetailEntity d
+            WHERE d.configHeaderId = :headerId
+              AND UPPER(d.code) = UPPER(:code)
+              AND d.companyId IS NULL
+              AND d.id <> :excludeId
+            """)
+    boolean existsGlobalByHeaderAndCode(
+            @Param("headerId") Long headerId,
+            @Param("code") String code,
+            @Param("excludeId") Long excludeId
+    );
+
+    @Query("""
+            SELECT CASE WHEN COUNT(d) > 0 THEN TRUE ELSE FALSE END
+            FROM ConfigDetailEntity d
+            WHERE d.configHeaderId = :headerId
+              AND UPPER(TRIM(d.name)) = UPPER(TRIM(:name))
+              AND (d.companyId IS NULL OR d.companyId = :companyId)
+              AND d.id <> :excludeId
+            """)
+    boolean existsByHeaderAndNameForCompany(
+            @Param("headerId") Long headerId,
+            @Param("companyId") Long companyId,
+            @Param("name") String name,
+            @Param("excludeId") Long excludeId
+    );
+
+    @Query("""
+            SELECT CASE WHEN COUNT(d) > 0 THEN TRUE ELSE FALSE END
+            FROM ConfigDetailEntity d
+            WHERE d.configHeaderId = :headerId
+              AND UPPER(TRIM(d.name)) = UPPER(TRIM(:name))
+              AND d.companyId IS NULL
+              AND d.id <> :excludeId
+            """)
+    boolean existsGlobalByHeaderAndName(
+            @Param("headerId") Long headerId,
+            @Param("name") String name,
             @Param("excludeId") Long excludeId
     );
 }

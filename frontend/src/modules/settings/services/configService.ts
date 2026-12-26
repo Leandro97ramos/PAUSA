@@ -3,6 +3,8 @@ import type {
   CatalogueResponse,
   ConfigHeader,
   ConfigItem,
+  ConfigType,
+  CreateConfigHeaderPayload,
   CreateConfigItemPayload,
   UpdateConfigItemPayload,
 } from '../types/config.types';
@@ -19,7 +21,16 @@ function toSlugCode(name: string): string {
 }
 
 export const configService = {
+  getTypes: () => apiGet<ConfigType[]>('/api/v1/configuraciones/tipos'),
+
   getHeaders: () => apiGet<ConfigHeader[]>('/api/v1/configuraciones/cabeceras'),
+
+  createHeader: (payload: CreateConfigHeaderPayload) =>
+    apiPost<ConfigHeader>('/api/v1/configuraciones/cabeceras', {
+      tipoId: payload.tipoId,
+      nombre: payload.nombre.trim(),
+      codigo: payload.codigo?.trim() || toSlugCode(payload.nombre),
+    }),
 
   getCatalogue: (headerCode: string, includeHidden = false) =>
     apiGet<CatalogueResponse>(

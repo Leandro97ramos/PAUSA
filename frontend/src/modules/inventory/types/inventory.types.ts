@@ -1,5 +1,5 @@
 export type StockStatus = 'NORMAL' | 'CRITICO' | 'SIN_STOCK';
-export type RoundingDirection = 'ARRIBA' | 'ABAJO' | 'NINGUNO';
+export type RoundingDirection = 'ARRIBA' | 'ABAJO' | 'CERCANO' | 'NINGUNO';
 export type RoundingUnit = 'DECENA' | 'CENTENA' | 'NINGUNA';
 
 export interface PriceListItem {
@@ -56,8 +56,10 @@ export interface ProductIdentityPayload {
 }
 
 export interface RoundingPayload {
-  direccion: RoundingDirection;
-  unidad: RoundingUnit;
+  direccion?: RoundingDirection;
+  unidad?: RoundingUnit;
+  multiplo?: number;
+  codigo?: string;
 }
 
 export interface ProductFinancePayload {

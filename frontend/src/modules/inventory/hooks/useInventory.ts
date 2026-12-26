@@ -8,11 +8,25 @@ import type {
   UpdateProductPayload,
 } from '../types/inventory.types';
 
-export function useInventoryList(q: string, soloStockCritico: boolean, includeHidden: boolean) {
+export function useInventoryList(
+  q: string,
+  soloStockCritico: boolean,
+  includeHidden: boolean,
+  options?: { categoriaId?: number | null; marcaId?: number | null }
+) {
+  const categoriaId = options?.categoriaId ?? undefined;
+  const marcaId = options?.marcaId ?? undefined;
   return useQuery({
-    queryKey: ['inventory', 'list', q, soloStockCritico, includeHidden],
+    queryKey: ['inventory', 'list', q, soloStockCritico, includeHidden, categoriaId, marcaId],
     queryFn: () =>
-      inventoryService.listProducts({ q, soloStockCritico, includeHidden, size: 100 }),
+      inventoryService.listProducts({
+        q,
+        soloStockCritico,
+        includeHidden,
+        categoriaId,
+        marcaId,
+        size: 100,
+      }),
   });
 }
 
@@ -77,6 +91,43 @@ export function useImportProductsCsv() {
   });
 }
 
+export function applyClientRounding(
+  amount: number,
+  direction: RoundingDirection,
+  multiplo: number
+): number {
+  if (!Number.isFinite(amount)) return 0;
+  if (direction === 'NINGUNO' || !Number.isFinite(multiplo) || multiplo <= 0) {
+    return Math.round(amount * 100) / 100;
+  }
+  const scaled = amount / multiplo;
+  let rounded: number;
+  switch (direction) {
+    case 'ARRIBA':
+      rounded = Math.ceil(scaled - 1e-9) * multiplo;
+      break;
+    case 'ABAJO':
+      rounded = Math.floor(scaled + 1e-9) * multiplo;
+      break;
+    case 'CERCANO':
+      rounded = Math.floor(scaled + 0.5 + 1e-9) * multiplo;
+      break;
+    default:
+      rounded = amount;
+  }
+  return Math.round(rounded * 100) / 100;
+}
+
+export function computeClientPreviewPriceByMultiple(
+  costo: number,
+  margen: number,
+  direction: RoundingDirection,
+  multiplo: number
+): number {
+  const raw = costo * (1 + margen / 100);
+  return applyClientRounding(raw, direction, multiplo);
+}
+
 export function computeClientPreviewPrice(
   costo: number,
   margen: number,
@@ -88,8 +139,7 @@ export function computeClientPreviewPrice(
     return Math.round(raw * 100) / 100;
   }
   const step = unit === 'DECENA' ? 10 : 100;
-  if (direction === 'ARRIBA') return Math.ceil(raw / step) * step;
-  return Math.floor(raw / step) * step;
+  return applyClientRounding(raw, direction, step);
 }
 
 export function computeClientMarginFromFinalPrice(

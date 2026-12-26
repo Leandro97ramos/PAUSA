@@ -59,10 +59,24 @@ public class ProductController {
 
     public record RoundingDto(
             RoundingRule.RoundingDirection direccion,
-            RoundingRule.RoundingUnit unidad
+            RoundingRule.RoundingUnit unidad,
+            Integer multiplo,
+            String codigo
     ) {
         RoundingRule toDomain() {
-            if (direccion == null || unidad == null) {
+            if (codigo != null && !codigo.isBlank() && direccion == null && multiplo == null) {
+                return RoundingRule.fromCode(codigo);
+            }
+            if (direccion == null) {
+                return RoundingRule.none();
+            }
+            if (direccion == RoundingRule.RoundingDirection.NINGUNO) {
+                return RoundingRule.none();
+            }
+            if (multiplo != null && multiplo > 0) {
+                return new RoundingRule(direccion, unidad, multiplo, codigo);
+            }
+            if (unidad == null) {
                 return RoundingRule.none();
             }
             return new RoundingRule(direccion, unidad);

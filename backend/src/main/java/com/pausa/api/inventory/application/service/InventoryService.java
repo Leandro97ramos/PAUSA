@@ -1,5 +1,6 @@
 package com.pausa.api.inventory.application.service;
 
+import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
 import com.pausa.api.inventory.domain.exception.InventoryValidationException;
 import com.pausa.api.inventory.domain.model.*;
@@ -35,11 +36,13 @@ public class InventoryService implements
     private static final String HEADER_CATEGORIAS = "CATEGORIAS";
     private static final String HEADER_UNIDADES = "UNIDADES_MEDIDA";
     private static final String HEADER_IVA = "ALICUOTAS_IVA";
+    private static final String HEADER_REDONDEO = "UNIDADES_REDONDEO";
 
     private final ElementRepositoryPort elementRepository;
     private final ProductRepositoryPort productRepository;
     private final PriceHistoryRepositoryPort priceHistoryRepository;
     private final ConfigValidationPort configValidationPort;
+    private final ConfigLookupPort configLookupPort;
     private final CurrentUserPort currentUserPort;
 
     public InventoryService(
@@ -47,12 +50,14 @@ public class InventoryService implements
             ProductRepositoryPort productRepository,
             PriceHistoryRepositoryPort priceHistoryRepository,
             ConfigValidationPort configValidationPort,
+            ConfigLookupPort configLookupPort,
             CurrentUserPort currentUserPort
     ) {
         this.elementRepository = elementRepository;
         this.productRepository = productRepository;
         this.priceHistoryRepository = priceHistoryRepository;
         this.configValidationPort = configValidationPort;
+        this.configLookupPort = configLookupPort;
         this.currentUserPort = currentUserPort;
     }
 
@@ -88,10 +93,11 @@ public class InventoryService implements
                         Instant.now()
                 )));
 
+        RoundingRule resolvedRounding = resolveRoundingRule(command.finanzas().redondeo(), companyId);
         List<ProductPrice> computedPrices = computePriceLists(
                 command.finanzas().precioCosto(),
                 command.finanzas().listasPrecios(),
-                command.finanzas().redondeo(),
+                resolvedRounding,
                 null
         );
 
@@ -177,10 +183,11 @@ public class InventoryService implements
                 existing.element().createdAt()
         ));
 
+        RoundingRule resolvedRounding = resolveRoundingRule(command.finanzas().redondeo(), companyId);
         List<ProductPrice> computedPrices = computePriceLists(
                 command.finanzas().precioCosto(),
                 command.finanzas().listasPrecios(),
-                command.finanzas().redondeo(),
+                resolvedRounding,
                 existing.id()
         );
 
@@ -304,7 +311,7 @@ public class InventoryService implements
         String motivo = command.motivo() != null && !command.motivo().isBlank()
                 ? command.motivo().trim()
                 : "AUMENTO_MASIVO_PORCENTAJE";
-        RoundingRule roundingRule = command.redondeo() != null ? command.redondeo() : RoundingRule.none();
+        RoundingRule roundingRule = resolveRoundingRule(command.redondeo(), companyId);
 
         int updatedCount = 0;
         for (Product existing : targets) {
@@ -372,6 +379,40 @@ public class InventoryService implements
                         "Producto no encontrado: " + productId
                 ));
         return priceHistoryRepository.findByProductIdOrderByFechaDesc(productId);
+    }
+
+    private RoundingRule resolveRoundingRule(RoundingRule raw, Long companyId) {
+        if (raw == null) {
+            return RoundingRule.none();
+        }
+        if (raw.codigo() != null && !raw.codigo().isBlank()) {
+            var configOpt = configLookupPort.findDetailByHeaderAndCode(
+                    HEADER_REDONDEO, raw.codigo().trim(), companyId
+            );
+            if (configOpt.isPresent()) {
+                var attrs = configOpt.get().attribute();
+                if (attrs != null && attrs.get("direccion") != null) {
+                    RoundingRule.RoundingDirection dir = RoundingRule.RoundingDirection.valueOf(
+                            String.valueOf(attrs.get("direccion")).trim().toUpperCase(java.util.Locale.ROOT)
+                    );
+                    if (dir == RoundingRule.RoundingDirection.NINGUNO) {
+                        return RoundingRule.none();
+                    }
+                    int multiplo = new BigDecimal(String.valueOf(attrs.get("multiplo"))).intValueExact();
+                    return RoundingRule.of(dir, multiplo);
+                }
+            }
+            if (raw.direction() != null) {
+                return raw;
+            }
+            return RoundingRule.fromClassicCode(raw.codigo()).orElseThrow(() ->
+                    new InventoryValidationException(
+                            "INV_INVALID_ROUNDING_RULE",
+                            "Regla de redondeo no encontrada en UNIDADES_REDONDEO: '" + raw.codigo() + "'"
+                    )
+            );
+        }
+        return raw;
     }
 
     private void validateCatalogReferences(IdentityInput identity, Long ivaConfigId, Long companyId) {

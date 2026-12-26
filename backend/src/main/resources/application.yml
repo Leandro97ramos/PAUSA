@@ -48,3 +48,13 @@ pausa:
       sheets-api-base-url: ${GOOGLE_SHEETS_API_BASE_URL:https://sheets.googleapis.com}
       max-retries: ${GOOGLE_SHEETS_MAX_RETRIES:5}
       sync-interval-ms: ${GOOGLE_SHEETS_SYNC_INTERVAL_MS:60000}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+pausa:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*}

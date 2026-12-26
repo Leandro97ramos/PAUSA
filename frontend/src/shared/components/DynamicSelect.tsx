@@ -30,6 +30,7 @@ export function DynamicSelect({
   const createMutation = useCreateConfigItem(headerCode);
   const [quickInput, setQuickInput] = useState('');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   const items = data?.items ?? [];
 
@@ -47,10 +48,15 @@ export function DynamicSelect({
   const handleQuickCreate = async () => {
     const name = quickInput.trim();
     if (!name) return;
-    const created = await createMutation.mutateAsync({ nombre: name });
-    onChange(created.id, created);
-    setQuickInput('');
-    setShowQuickAdd(false);
+    setQuickError(null);
+    try {
+      const created = await createMutation.mutateAsync({ nombre: name });
+      onChange(created.id, created);
+      setQuickInput('');
+      setShowQuickAdd(false);
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : 'Error al crear ítem');
+    }
   };
 
   return (
@@ -91,22 +97,34 @@ export function DynamicSelect({
       </select>
 
       {showQuickAdd && (
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            type="text"
-            value={quickInput}
-            onChange={(e) => setQuickInput(e.target.value)}
-            placeholder={`Agregar en ${label.toLowerCase()}...`}
-            className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
-          />
-          <button
-            type="button"
-            disabled={!quickInput.trim() || exactMatch || createMutation.isPending}
-            onClick={handleQuickCreate}
-            className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {createMutation.isPending ? '...' : '+ Crear'}
-          </button>
+        <div className="space-y-1 pt-1">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={quickInput}
+              onChange={(e) => {
+                setQuickInput(e.target.value);
+                setQuickError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleQuickCreate();
+                }
+              }}
+              placeholder={`Agregar en ${label.toLowerCase()}...`}
+              className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!quickInput.trim() || exactMatch || createMutation.isPending}
+              onClick={() => void handleQuickCreate()}
+              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {createMutation.isPending ? '...' : '+ Crear'}
+            </button>
+          </div>
+          {quickError && <p className="text-[11px] text-rose-600">{quickError}</p>}
         </div>
       )}
     </div>

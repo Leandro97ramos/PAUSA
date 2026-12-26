@@ -1,69 +1,171 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   Package,
   Pencil,
   Percent,
   Plus,
-  Search,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useSuppliersQuery } from '../../contacts/hooks/useContacts';
 import { ProductThumbnail } from '../../pos/components/ProductThumbnail';
 import { BulkPriceUpdateModal } from '../components/BulkPriceUpdateModal';
 import { ImportCsvModal } from '../components/ImportCsvModal';
+import { InventoryFilterBar } from '../components/InventoryFilterBar';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { StockAlerts } from '../components/StockAlerts';
 import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
-import type { ProductItem, StockStatus } from '../types/inventory.types';
+import type { ProductItem } from '../types/inventory.types';
+import {
+  countActiveAdvancedFilters,
+  DEFAULT_ADVANCED_FILTERS,
+  extractUniqueLocations,
+  isCriticalStock,
+  isOutOfStock,
+  matchesAdvancedFilters,
+  matchesProductSearch,
+  resolveStockStatus,
+  sortInventoryItems,
+  type InventoryAdvancedFilters,
+  type StockFilter,
+} from '../utils/inventoryFilters';
 
-type StockFilter = 'TODOS' | 'CRITICOS' | 'SIN_STOCK';
-
-function isCriticalStock(item: ProductItem): boolean {
-  return (
-    item.stock_minimo != null &&
-    item.stock_minimo > 0 &&
-    item.stock_actual <= item.stock_minimo
-  );
-}
-
-function isOutOfStock(item: ProductItem): boolean {
-  return item.stock_actual <= 0;
-}
-
-function resolveStockStatus(item: ProductItem): StockStatus {
-  if (isOutOfStock(item)) return 'SIN_STOCK';
-  if (isCriticalStock(item)) return 'CRITICO';
-  return 'NORMAL';
-}
+const SEARCH_DEBOUNCE_MS = 200;
 
 export function InventoryPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<StockFilter>('TODOS');
   const [includeHidden, setIncludeHidden] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState<InventoryAdvancedFilters>(
+    DEFAULT_ADVANCED_FILTERS
+  );
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [drawerProduct, setDrawerProduct] = useState<ProductItem | null | undefined>(undefined);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showImportCsvModal, setShowImportCsvModal] = useState(false);
 
-  const { data, isLoading, isError, error } = useInventoryList(search, false, includeHidden);
+  // Debounce corto para evitar saturar el backend mientras se escribe
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === '') {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const { data: categoriesCatalogue } = useCatalogue('CATEGORIAS', false);
+  const { data: brandsCatalogue } = useCatalogue('MARCAS', false);
+  const { data: suppliers = [] } = useSuppliersQuery();
+
+  const categories = useMemo(
+    () => categoriesCatalogue?.items ?? [],
+    [categoriesCatalogue]
+  );
+  const brands = useMemo(() => brandsCatalogue?.items ?? [], [brandsCatalogue]);
+  const brandNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const brand of brands) {
+      map.set(brand.id, brand.nombre);
+    }
+    return map;
+  }, [brands]);
+
+  const { data, isLoading, isError, error } = useInventoryList(
+    debouncedSearch,
+    false,
+    includeHidden,
+    {
+      categoriaId: advancedFilters.categoriaId,
+      marcaId: advancedFilters.marcaId,
+    }
+  );
   const deactivateProduct = useDeactivateProduct();
 
-  const items = data?.items ?? [];
-  const filteredItems = items.filter((item) => {
-    if (stockFilter === 'CRITICOS') return isCriticalStock(item);
-    if (stockFilter === 'SIN_STOCK') return isOutOfStock(item);
-    return true;
-  });
-  const selectedProducts = filteredItems.filter((item) => selectedIds.includes(item.id));
-  const valorizacionTotalStock = items.reduce(
-    (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
-    0
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const totalBackendElements = data?.totalElements ?? items.length;
+
+  const locations = useMemo(
+    () => extractUniqueLocations(items, advancedFilters.ubicacion),
+    [items, advancedFilters.ubicacion]
   );
-  const cantidadCriticos = items.filter(isCriticalStock).length;
-  const cantidadSinStock = items.filter(isOutOfStock).length;
+
+  // Mientras el debounce alcanza la búsqueda actual, filtramos en cliente para respuesta inmediata
+  const searchActiveMismatch = search.trim() !== debouncedSearch;
+
+  const baseFilteredItems = useMemo(
+    () =>
+      items.filter((item) => {
+        if (searchActiveMismatch && !matchesProductSearch(item, search, brandNameById)) {
+          return false;
+        }
+        return matchesAdvancedFilters(item, advancedFilters);
+      }),
+    [items, searchActiveMismatch, search, brandNameById, advancedFilters]
+  );
+
+  const cantidadTodos = baseFilteredItems.length;
+  const cantidadCriticos = useMemo(
+    () => baseFilteredItems.filter(isCriticalStock).length,
+    [baseFilteredItems]
+  );
+  const cantidadSinStock = useMemo(
+    () => baseFilteredItems.filter(isOutOfStock).length,
+    [baseFilteredItems]
+  );
+
+  const filteredItems = useMemo(() => {
+    const byStock = baseFilteredItems.filter((item) => {
+      if (stockFilter === 'CRITICOS') return isCriticalStock(item);
+      if (stockFilter === 'SIN_STOCK') return isOutOfStock(item);
+      return true;
+    });
+    return sortInventoryItems(byStock, advancedFilters.sortBy);
+  }, [baseFilteredItems, stockFilter, advancedFilters.sortBy]);
+
+  const selectedProducts = filteredItems.filter((item) => selectedIds.includes(item.id));
+  const valorizacionTotalVisible = useMemo(
+    () =>
+      items.reduce(
+        (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
+        0
+      ),
+    [items]
+  );
+  const valorizacionFiltrada = useMemo(
+    () =>
+      filteredItems.reduce(
+        (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
+        0
+      ),
+    [filteredItems]
+  );
+
+  const activeAdvancedCount = countActiveAdvancedFilters(advancedFilters);
+  const isResultFiltered =
+    search.trim() !== '' ||
+    stockFilter !== 'TODOS' ||
+    includeHidden ||
+    activeAdvancedCount > 0;
+  const isKpiFiltered =
+    search.trim() !== '' || stockFilter !== 'TODOS' || activeAdvancedCount > 0;
   const showSuggestedColumn = stockFilter !== 'TODOS';
+
+  const handleClearAllFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setStockFilter('TODOS');
+    setIncludeHidden(false);
+    setAdvancedFilters(DEFAULT_ADVANCED_FILTERS);
+    setSelectedIds([]);
+  };
 
   const toggleSelection = (id: number) => {
     setSelectedIds((prev) =>
@@ -127,19 +229,45 @@ export function InventoryPage() {
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                Según filtros
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xl font-bold text-slate-900">
-            {formatCurrencyARS(valorizacionTotalStock)}
+            {formatCurrencyARS(isKpiFiltered ? valorizacionFiltrada : valorizacionTotalVisible)}
           </p>
+          {isKpiFiltered && (
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Total listado visible: {formatCurrencyARS(valorizacionTotalVisible)}
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
-          <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                Según filtros
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xl font-bold text-amber-900">
             {cantidadCriticos} artículos
           </p>
         </div>
         <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
-          <span className="text-xs font-medium text-rose-800">Sin Stock</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-rose-800">Sin Stock</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                Según filtros
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xl font-bold text-rose-900">
             {cantidadSinStock} artículos
           </p>
@@ -147,62 +275,32 @@ export function InventoryPage() {
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por código EAN o nombre..."
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por stock">
-          <button
-            type="button"
-            onClick={() => setStockFilter('TODOS')}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'TODOS'
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Todos ({items.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStockFilter('CRITICOS')}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'CRITICOS'
-                ? 'border-amber-500 bg-amber-100 text-amber-900'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50'
-            }`}
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Críticos ({cantidadCriticos})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStockFilter('SIN_STOCK')}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'SIN_STOCK'
-                ? 'border-rose-500 bg-rose-100 text-rose-900'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-rose-50'
-            }`}
-          >
-            Sin stock ({cantidadSinStock})
-          </button>
-        </div>
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input
-            type="checkbox"
-            checked={includeHidden}
-            onChange={(e) => setIncludeHidden(e.target.checked)}
-          />
-          Mostrar ocultos
-        </label>
-      </div>
+      <InventoryFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        stockFilter={stockFilter}
+        onStockFilterChange={setStockFilter}
+        includeHidden={includeHidden}
+        onIncludeHiddenChange={setIncludeHidden}
+        advancedFilters={advancedFilters}
+        onAdvancedFiltersChange={setAdvancedFilters}
+        isExpanded={filtersExpanded}
+        onToggleExpanded={() => setFiltersExpanded((prev) => !prev)}
+        onClearAll={handleClearAllFilters}
+        hasAnyActiveFilter={isResultFiltered}
+        categories={categories}
+        brands={brands}
+        suppliers={suppliers}
+        locations={locations}
+        counts={{
+          todos: cantidadTodos,
+          criticos: cantidadCriticos,
+          sinStock: cantidadSinStock,
+          shown: filteredItems.length,
+          total: totalBackendElements,
+          loaded: items.length,
+        }}
+      />
 
       {/* Tabla */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

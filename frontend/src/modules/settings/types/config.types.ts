@@ -5,6 +5,7 @@ export interface ConfigItem {
   descripcion: string | null;
   parentId: number | null;
   systemParameter: boolean;
+  companyId?: number | null;
   atributos: Record<string, unknown> | null;
   visible: boolean;
 }
@@ -14,11 +15,25 @@ export interface CatalogueResponse {
   items: ConfigItem[];
 }
 
+export interface ConfigType {
+  id: number;
+  nombre: string;
+  esCatalogo: boolean;
+}
+
 export interface ConfigHeader {
   id: number;
-  tipo: string;
-  nombre: string;
   codigo: string;
+  nombre: string;
+  tipoId: number;
+  tipoNombre: string | null;
+  esCatalogo: boolean;
+}
+
+export interface CreateConfigHeaderPayload {
+  tipoId: number;
+  nombre: string;
+  codigo?: string;
 }
 
 export interface CreateConfigItemPayload {

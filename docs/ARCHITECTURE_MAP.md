@@ -35,10 +35,12 @@
 - `GET /api/v1/health` — Estado de conectividad backend.
 
 ### `config` (`/api/v1/configuraciones`)
-- `GET /api/v1/configuraciones/cabeceras` — Cabeceras activas.
+- `GET /api/v1/configuraciones/tipos` — Lista de tipos de configuración (Nivel 1).
+- `GET /api/v1/configuraciones/cabeceras` — Cabeceras activas enriquecidas (`tipoId`, `tipoNombre`, `esCatalogo`).
+- `POST /api/v1/configuraciones/cabeceras` — Alta manual de cabecera (exclusivo `ADMIN`).
 - `GET /api/v1/configuraciones/catalogo/{headerCode}?includeHidden=false` — Ítems globales + del local.
 - `POST /api/v1/configuraciones/detalles` — Alta de detalle (`RN-CFG-01`).
-- `PUT /api/v1/configuraciones/detalles/{id}` — Edición / baja lógica (`RN-CFG-02`).
+- `PUT /api/v1/configuraciones/detalles/{id}` — Edición / baja lógica (`RN-CFG-02`, bloqueo global a no-`ADMIN` y protección de ítems críticos).
 
 ### `inventory` (`/api/v1/products`)
 - `GET /api/v1/products` — Búsqueda paginada (`q`, `categoriaId`, `marcaId`, `soloStockCritico`, `includeHidden`, `page`, `size`).
@@ -101,7 +103,7 @@
 - `contacts` → consume `ConfigValidationPort`, `ConfigLookupPort`, `ActiveShiftPort`, `ActiveCashSessionPort` (implementado por `treasury`), `CurrentUserPort`.
 - `treasury` → consume `ActiveShiftPort`, `ConfigValidationPort`, `ConfigLookupPort`, `CurrentUserPort`, y compone `ExternalCashFlowsPort` a través de `CompositeExternalCashFlowsAdapter` (`SalesCashFlowsPort` de `sales` + `CreditCashFlowsPort` de `contacts` + `SafeBoxWithdrawalJpaRepository` propio); sincroniza retiros vía `SafeBoxExternalSyncPort` (`GoogleSheetsSyncAdapter` + `SafeBoxSyncScheduler`).
 - `shifts` → consume `ConfigValidationPort`, `ConfigLookupPort`, `PendingShiftWarningsPort` (implementado por `sales`), `ShiftTreasuryPort` (implementado por `treasury`), `CurrentUserPort`.
-- `inventory` → consume `ConfigValidationPort`, `CurrentUserPort`; en frontend `ProductDrawer.tsx` consume `/api/v1/proveedores` (dueño: `contacts`).
+- `inventory` → consume `ConfigValidationPort`, `ConfigLookupPort`, `CurrentUserPort`; en frontend `ProductDrawer.tsx` consume `/api/v1/proveedores` (dueño: `contacts`).
 - `pos` (frontend) → lee `/api/v1/products` (dueño: `inventory`), `/api/v1/clientes` (dueño: `contacts`) y `/api/v1/configuraciones/catalogo/*` (dueño: `config`).
 - `reports` → módulo analítico de solo lectura con `NamedParameterJdbcTemplate` (SQL nativo sobre `costo_unitario_historico`), consume `CurrentUserPort`; en frontend `ReportsDashboardPage.tsx` lee `/api/v1/auth/operadores` (dueño: `auth`) para filtro de operador.
 

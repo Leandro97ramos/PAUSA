@@ -10,4 +10,10 @@ public interface ConfigHeaderRepositoryPort {
     Optional<ConfigHeader> findByCode(String code);
 
     List<ConfigHeader> findAllVisible();
+
+    boolean existsByCodeIgnoreCase(String code);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    ConfigHeader save(ConfigHeader header);
 }
