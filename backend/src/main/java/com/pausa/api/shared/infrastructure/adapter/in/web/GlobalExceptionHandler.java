@@ -5,6 +5,7 @@ import com.pausa.api.shared.domain.exception.DomainException;
 import com.pausa.api.shared.domain.exception.ForbiddenOperationException;
 import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.exception.UnauthorizedException;
+import com.pausa.api.shifts.domain.exception.ShiftValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -65,6 +66,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleConflict(ConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError(Instant.now(), 409, ex.getCode(), ex.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(ShiftValidationException.class)
+    public ResponseEntity<ApiError> handleShiftValidation(ShiftValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiError(Instant.now(), 400, ex.getCode(), ex.getMessage(), List.of()));
     }
 
     @ExceptionHandler(DomainException.class)

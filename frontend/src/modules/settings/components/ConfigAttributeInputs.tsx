@@ -193,6 +193,42 @@ export function ConfigAttributeInputs({
         </div>
       );
 
+    case 'TIPO_TURNO':
+      return (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="w-32">
+            {!compact && (
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                Hora inicio (HH:mm)
+              </label>
+            )}
+            <input
+              type="text"
+              placeholder="Ej: 08:00"
+              value={value.horaInicio}
+              onChange={(e) => onChange({ ...value, horaInicio: e.target.value })}
+              className={`w-full ${inputClass}`}
+            />
+          </div>
+          <div className="w-24">
+            {!compact && (
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                Orden
+              </label>
+            )}
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Ej: 1"
+              value={value.orden}
+              onChange={(e) => onChange({ ...value, orden: e.target.value })}
+              className={`w-full ${inputClass}`}
+            />
+          </div>
+        </div>
+      );
+
     default:
       return null;
   }

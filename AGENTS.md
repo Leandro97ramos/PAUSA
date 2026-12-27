@@ -27,7 +27,7 @@ Cada módulo del backend (`auth`, `config`, `inventory`, `shifts`, `treasury`, `
 ### Base de Datos y Tipos de Datos
 - **Llaves Primarias y Foráneas:** Unificadas en **`BIGSERIAL` / `BIGINT`** en PostgreSQL y **`Long`** en Java. **PROHIBIDO** usar `UUID` en entidades de negocio o contratos JSON.
 - **Dinero y Cantidades:** Usar siempre **`DECIMAL(19,4)`** en PostgreSQL y **`BigDecimal`** en Java. Prohibido usar `double` o `float` para precios, costos, márgenes o stock.
-- **Migraciones inmutables:** Todo cambio de esquema va en scripts versionados de Flyway (`src/main/resources/db/migration/V{N}__{descripcion}.sql`). Prohibido modificar `V1__init_schema.sql` o `V2__seed_minimo.sql`; cualquier ajuste nuevo entra como `V3__...` previa confirmación. No usar `ddl-auto: update` en producción.
+- **Migraciones inmutables:** Todo cambio de esquema va en scripts versionados de Flyway (`src/main/resources/db/migration/V{N}__{descripcion}.sql`). **Ninguna migración Flyway ya aplicada (`V1`, `V2`, `V3`, `V4`, ...) se modifica**; todo cambio o ajuste nuevo entra obligatoriamente en una versión nueva (`V{N+1}__...`). No usar `ddl-auto: update` en producción.
 - **Multi-local preparado:** Mantener `company_id` en las tablas operativas, **resuelto siempre desde el JWT** (nunca confiado ciegamente desde el frontend).
 - **Cero `DELETE` físicos:** Nunca eliminar registros con `DELETE` en ventas, productos, configuraciones o movimientos de caja. Usar baja lógica (`visible = false`) o contra-asientos contables de anulación.
 
@@ -47,8 +47,9 @@ Cada módulo del backend (`auth`, `config`, `inventory`, `shifts`, `treasury`, `
    - Todos los catálogos dinámicos y billetes rápidos (`BILLETES_RAPIDOS`) deben persistirse en `configuracion_tipo` -> `configuracion_cabecera` -> `configuracion_detalle` (con `attribute JSONB`).
    - El catálogo unificado de caja usa `configuracion_tipo = 'CAJA_MOVIMIENTO'` con cabeceras `'MOTIVO_INGRESO'`, `'MOTIVO_EGRESO'` y `'MOTIVO_DEVOLUCION'`.
 6. **Seguridad, Turnos, Caja y Devoluciones:**
-   - Ninguna venta o movimiento de caja puede ejecutarse sin un turno en estado `'ABIERTO'` (validar en backend vía `ActiveShiftPort` y resolver `user_id` y `caja_sesion_id` desde el JWT).
-   - El Cambio Rápido de Turno permite contraseña/PIN opcional (`RN-TUR-04`); la advertencia de pendientes al cerrar turno es informativa y no bloqueante (`RN-TUR-05`).
+   - La sesión JWT principal autentica al **kiosco / sucursal** (`company_id`); los empleados rotan como operadores dentro de los turnos del POS sin desloguear la terminal ni pasar por `/login`, atribuyendo ventas y movimientos al empleado del turno activo (`RN-TUR-06`).
+   - Ninguna venta o movimiento de caja puede ejecutarse sin un turno en estado `'ABIERTO'` (validar en backend vía `ActiveShiftPort` por `company_id`, manteniendo 1 jornada y 1 turno abierto por sucursal según `RN-TUR-07`).
+   - El Relevo Rápido (`POST /api/v1/turnos/relevo`) es atómico, conserva la misma `jornada_id` incluso tras cruzar medianoche, migra `saldo_final_real` → `saldo_inicial` con trazabilidad y valida PIN rápido solo si el empleado lo tiene configurado (`RN-TUR-04`, `RN-TUR-08`); las advertencias de pendientes al cerrar/relevar son informativas y no bloqueantes (`RN-TUR-05`).
    - Los egresos mayores al efectivo teórico muestran advertencia con botón **"Confirmar igual"** (`RN-CAJ-02`).
    - Las anulaciones/devoluciones de ventas no requieren clave de supervisor, exigen motivo obligatorio, medio de reintegro (`EFECTIVO`, `TRANSFERENCIA` o `ABONO`, independiente del pago original) y selector explícito de *"Reintegrar al stock"* (`RN-POS-06`).
 7. **Integración Caja Fuerte (Google Sheets):**

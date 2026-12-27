@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.domain.model;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -10,12 +11,29 @@ public record Shift(
         Long id,
         Long companyId,
         Long userId,
+        Long empleadoId,
         Long tipoTurnoConfigId,
+        Long jornadaId,
+        Long turnoAnteriorId,
+        BigDecimal saldoHeredado,
         Instant fechaApertura,
         Instant fechaCierre,
         ShiftStatus estado,
         String observaciones
 ) {
+    public Shift(
+            Long id,
+            Long companyId,
+            Long userId,
+            Long tipoTurnoConfigId,
+            Instant fechaApertura,
+            Instant fechaCierre,
+            ShiftStatus estado,
+            String observaciones
+    ) {
+        this(id, companyId, userId, null, tipoTurnoConfigId, null, null, null, fechaApertura, fechaCierre, estado, observaciones);
+    }
+
     public enum ShiftStatus {
         ABIERTO,
         CERRADO

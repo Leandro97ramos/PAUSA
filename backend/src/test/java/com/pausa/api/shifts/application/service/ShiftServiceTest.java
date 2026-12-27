@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.application.service;
 
+import com.pausa.api.auth.domain.port.out.EmployeeRepositoryPort;
 import com.pausa.api.auth.domain.port.out.UserRepositoryPort;
 import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
@@ -41,6 +42,8 @@ class ShiftServiceTest {
     @Mock
     private ConfigLookupPort configLookupPort;
     @Mock
+    private EmployeeRepositoryPort employeeRepository;
+    @Mock
     private UserRepositoryPort userRepositoryPort;
     @Mock
     private PendingShiftWarningsPort pendingShiftWarningsPort;
@@ -58,6 +61,7 @@ class ShiftServiceTest {
                 shiftTreasuryPort,
                 configValidationPort,
                 configLookupPort,
+                employeeRepository,
                 userRepositoryPort,
                 pendingShiftWarningsPort,
                 currentUserPort
@@ -66,7 +70,7 @@ class ShiftServiceTest {
 
     @Test
     void shouldEnforce_RN_TUR_01_rejectWhenNoOpenShift() {
-        when(shiftRepository.findOpenByCompanyAndUser(1L, 1L)).thenReturn(Optional.empty());
+        when(shiftRepository.findOpenByCompany(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> activeShiftQueryService.requireOpenShift(1L, 1L))
                 .isInstanceOf(ForbiddenOperationException.class)
@@ -78,7 +82,7 @@ class ShiftServiceTest {
         when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
         when(currentUserPort.getCurrentUserId()).thenReturn(1L);
         Shift existing = new Shift(10L, 1L, 1L, 21L, Instant.now(), null, Shift.ShiftStatus.ABIERTO, null);
-        when(shiftRepository.findOpenByCompanyAndUser(1L, 1L)).thenReturn(Optional.of(existing));
+        when(shiftRepository.findOpenByCompany(1L)).thenReturn(Optional.of(existing));
 
         var cmd = new ManageShiftUseCase.OpenShiftCommand(21L, new BigDecimal("20000.00"), null);
 
@@ -92,7 +96,7 @@ class ShiftServiceTest {
         when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
         when(currentUserPort.getCurrentUserId()).thenReturn(1L);
         when(currentUserPort.getCurrentNombre()).thenReturn("Administrador");
-        when(shiftRepository.findOpenByCompanyAndUser(1L, 1L)).thenReturn(Optional.empty());
+        when(shiftRepository.findOpenByCompany(1L)).thenReturn(Optional.empty());
         when(shiftRepository.save(any())).thenAnswer(inv -> {
             Shift s = inv.getArgument(0);
             return new Shift(105L, s.companyId(), s.userId(), s.tipoTurnoConfigId(), s.fechaApertura(), null, s.estado(), s.observaciones());
@@ -119,7 +123,7 @@ class ShiftServiceTest {
         when(currentUserPort.getCurrentUserId()).thenReturn(1L);
 
         Shift open = new Shift(105L, 1L, 1L, 21L, Instant.now().minusSeconds(3600), null, Shift.ShiftStatus.ABIERTO, null);
-        when(shiftRepository.findOpenByCompanyAndUser(1L, 1L)).thenReturn(Optional.of(open));
+        when(shiftRepository.findOpenByCompany(1L)).thenReturn(Optional.of(open));
         when(pendingShiftWarningsPort.findPendingWarnings(1L, 105L))
                 .thenReturn(List.of("Hay 2 ventas rápidas F10 pendientes de conciliar"));
         when(shiftTreasuryPort.closeCashSession(eq(105L), eq(new BigDecimal("24000.0000")), any()))

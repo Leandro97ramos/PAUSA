@@ -11,11 +11,11 @@
 
 | Módulo | Dominio / Responsabilidad | Backend (Controller + Base Path) | Tablas DB (Escritura) | Frontend (Feature + Service) | Puertos expuestos | Estado |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `auth` | Login, JWT, operadores, cambio rápido de turno | `auth/AuthController.java` (`/api/v1/auth`) | Lectura de `usuarios`, `companies` | `shared/services/authService.ts` | `CurrentUserPort` | ✅ Conectado |
+| `auth` | Login, JWT (kiosco/sucursal), operadores y ABM de empleados en tabla dedicada `empleados` | `auth/AuthController.java` (`/api/v1/auth`), `auth/EmployeeController.java` (`/api/v1/empleados`) | `empleados` (ABM con baja lógica), lectura de `usuarios`, `companies` | `shared/services/authService.ts`, `settings/components/EmployeesManager.tsx` | `CurrentUserPort`, `EmployeeRepositoryPort`, `ManageEmployeesUseCase` | ✅ Conectado |
 | `shared` | Healthcheck y utilidades transversales (`SecurityConfig`, `JwtService`, `GlobalExceptionHandler`) | `shared/HealthController.java` (`/api/v1/health`) | — | `shared/hooks/useHealthCheck.ts` | — | ✅ Conectado |
 | `config` | Motor dinámico de 3 niveles (`01.7`) y parámetros de sistema | `config/ConfigController.java` (`/api/v1/configuraciones`) | `configuracion_tipo`, `configuracion_cabecera`, `configuracion_detalle` | `settings/services/configService.ts` | `ConfigValidationPort`, `ConfigLookupPort` | ✅ Conectado |
 | `inventory` | Catálogo maestro, stock por local, 5 listas de precios e historial (`01.4`) | `inventory/ProductController.java` (`/api/v1/products`) | `elementos`, `productos`, `productos_precios`, `historico_precios` | `inventory/services/inventoryService.ts` | `PosInventoryPort` | ✅ Conectado |
-| `shifts` | Apertura, cierre/arqueo y ciclo de vida de turnos (`01.3`) | `shifts/ShiftController.java` (`/api/v1/turnos`) | `turnos` | `shifts/services/shiftsService.ts` | `ActiveShiftPort`, `PendingShiftWarningsPort`, `ShiftTreasuryPort` | ✅ Conectado |
+| `shifts` | Jornadas comerciales (`Iniciar`/`Terminar Día`), relevo rápido atómico, apertura/cierre/arqueo y ciclo de vida de turnos (`01.3`) | `shifts/ShiftController.java` (`/api/v1/turnos`), `shifts/BusinessDayController.java` (`/api/v1/jornadas`) | `jornadas_comerciales`, `turnos` (+ columnas `jornada_id`, `turno_anterior_id`, `saldo_heredado`) | `shifts/services/shiftsService.ts`, `StartDayModal.tsx`, `HandoverModal.tsx`, `EndDayModal.tsx`, `JornadaSummaryCard.tsx`, `suggestShiftType.ts` | `ActiveShiftPort`, `PendingShiftWarningsPort`, `ShiftTreasuryPort`, `ManageBusinessDayUseCase`, `JornadaConsolidationPort` | ✅ Conectado |
 | `treasury` | Sesión de caja, KPIs, movimientos `Alt+M` (`01.2`/`01.8`) y Caja Fuerte + Google Sheets OAuth2 (`01.9`) | `treasury/TreasuryController.java` (`/api/v1/tesoreria`) y `treasury/SafeBoxController.java` (`/api/v1/tesoreria/caja-fuerte`) | `caja_sesiones`, `caja_movimientos`, `retiros_caja_fuerte` | `treasury/services/treasuryService.ts` | `ActiveCashSessionPort`, `ExternalCashFlowsPort`, `SalesCashFlowsPort`, `CreditCashFlowsPort`, `SafeBoxExternalSyncPort` | ✅ Conectado |
 | `sales` | POS, pagos combinados, artículos rápidos `F10` y devoluciones (`01.1`) | `sales/SaleController.java` (`/api/v1/ventas`) | `ventas`, `detalle_ventas`, `pagos_venta`, `ventas_rapidas_pendientes`, `ventas_rapidas_imputaciones`, `devoluciones_venta`, `devoluciones_venta_detalle` | `pos/services/posService.ts` | Implementa `SalesCashFlowsPort` y `PendingShiftWarningsPort`; consume `CustomerCreditPort` | ✅ Conectado |
 | `contacts` | Proveedores, clientes y cuentas corrientes / fiados (`01.5`) | `contacts/CustomerController.java` (`/api/v1/clientes`) y `contacts/SupplierController.java` (`/api/v1/proveedores`) | `proveedores`, `clientes`, `cuenta_corriente_movimientos` | `contacts/services/contactsService.ts` | `CustomerCreditPort`; implementa `CreditCashFlowsPort` | ✅ Conectado |
@@ -25,11 +25,15 @@
 
 ## 2. Catálogo Detallado de Endpoints Existentes
 
-### `auth` (`/api/v1/auth`)
-- `POST /api/v1/auth/login` — Autentica y devuelve JWT (`userId`, `companyId`, `rol`, `nombre`).
+### `auth` (`/api/v1/auth` y `/api/v1/empleados`)
+- `POST /api/v1/auth/login` — Autentica la terminal/kiosco y devuelve JWT (`userId`, `companyId`, `rol`, `nombre`).
 - `GET /api/v1/auth/me` — Usuario autenticado actual.
 - `GET /api/v1/auth/operadores` — Lista operadores visibles de la sucursal sin hashes.
 - `POST /api/v1/auth/cambio-rapido` — Cambio rápido de operador con PIN/contraseña opcional (`RN-TUR-04`).
+- `GET /api/v1/empleados?includeHidden=false` — Listado de empleados de la tabla `empleados` por `company_id` (activos para usuarios autenticados; `includeHidden=true` exclusivo `ADMIN`).
+- `POST /api/v1/empleados` — Alta de empleado (`nombre`, `rol_operativo`: `CAJERO`/`ENCARGADO`/`ADMIN`, `pin_rapido` opcional BCrypt) en tabla `empleados` (exclusivo `ADMIN`).
+- `PUT /api/v1/empleados/{id}` — Edición de empleado, incluyendo setear o limpiar `pin_rapido` (exclusivo `ADMIN`).
+- `PATCH /api/v1/empleados/{id}/deactivate` — Baja lógica de empleado (`visible = false`, exclusivo `ADMIN`).
 
 ### `shared` (`/api/v1/health`)
 - `GET /api/v1/health` — Estado de conectividad backend.
@@ -52,11 +56,20 @@
 - `GET /api/v1/products/{id}/historico-precios` — Historial de variaciones de precio.
 - `POST /api/v1/products/importar-csv` — Importación masiva de productos desde `.csv` UTF-8 (separador `,` o `;`, valida columnas obligatorias y reporta errores por fila).
 
-### `shifts` (`/api/v1/turnos`)
-- `GET /api/v1/turnos/actual` — Turno abierto y datos de sesión de caja.
+### `shifts` (`/api/v1/turnos` y `/api/v1/jornadas`)
+- `GET /api/v1/turnos/actual` — Turno abierto de la sucursal y datos de sesión de caja.
 - `POST /api/v1/turnos/abrir` — Apertura 1:1 con `caja_sesiones` (`RN-TUR-02`, `RN-TUR-03`).
 - `POST /api/v1/turnos/cerrar` — Arqueo flexible y cierre no restrictivo (`RN-TUR-05`, `RN-CAJ-04`).
+- `POST /api/v1/turnos/relevo` — Relevo rápido atómico con migración de caja, misma `jornada_id` (cruce de 00:00 hs), `turno_anterior_id`, `saldo_heredado`, PIN opcional y alertas `RN-TUR-05` (`RN-TUR-08`).
 - `GET /api/v1/turnos/historial` — Historial paginado de turnos y arqueos.
+- `POST /api/v1/jornadas/iniciar` — Inicia jornada comercial, primer turno y sesión de caja en una sola transacción (`RN-TUR-07`).
+- `GET /api/v1/jornadas/actual` — Jornada abierta (o `null`), turno activo, operador actual y `ultimo_saldo_cierre`.
+- `POST /api/v1/jornadas/terminar` — Cierra el último turno abierto (si existe) y la jornada, devolviendo el Resumen Z Consolidado (`RN-TUR-07`).
+- `GET /api/v1/jornadas` — Historial de jornadas comerciales con sus turnos y totales.
+- `GET /api/v1/jornadas/{id}/resumen` — Resumen consolidado puntual de una jornada.
+
+> **Esquema `V4__jornadas_y_relevo_turnos.sql` + `V5__separar_empleados.sql`:** Crea `jornadas_comerciales` (`uq_jornada_abierta_por_company`, `abierta_por_empleado_id`, `cerrada_por_empleado_id`), agrega `jornada_id`, `turno_anterior_id`, `saldo_heredado`, `empleado_id` + `uq_turno_abierto_por_company` en `turnos`, y crea la tabla dedicada `empleados` separada de `usuarios`.
+> **Archivos clave agregados:** `BusinessDay.java`, `ManageBusinessDayUseCase.java`, `BusinessDayRepositoryPort.java`, `JornadaConsolidationPort.java`, `BusinessDayService.java`, `BusinessDayController.java`, `BusinessDayEntity.java`, `BusinessDayJpaRepository.java`, `BusinessDayPersistenceAdapter.java`, `JornadaConsolidationAdapter.java`, `ManageEmployeesUseCase.java`, `EmployeeManagementService.java`, `EmployeeController.java`, `StartDayModal.tsx`, `HandoverModal.tsx`, `EndDayModal.tsx`, `JornadaSummaryCard.tsx`, `suggestShiftType.ts`, `EmployeesManager.tsx`.
 
 ### `treasury` (`/api/v1/tesoreria` y `/api/v1/tesoreria/caja-fuerte`)
 - `GET /api/v1/tesoreria/caja-actual` — KPIs en vivo (incluyendo abonos CC y retiros Caja Fuerte) y movimientos del turno (`RN-CAJ-01`).

@@ -27,8 +27,11 @@ import { QuickSaleReconciliationModal } from '../modules/pos/components/QuickSal
 import { SalesHistoryModal } from '../modules/pos/components/SalesHistoryModal';
 import { useQuickSalesQuery } from '../modules/pos/hooks/usePos';
 import { CloseShiftModal } from '../modules/shifts/components/CloseShiftModal';
+import { EndDayModal } from '../modules/shifts/components/EndDayModal';
+import { HandoverModal } from '../modules/shifts/components/HandoverModal';
 import { OpenShiftModal } from '../modules/shifts/components/OpenShiftModal';
 import { QuickShiftSwitchModal } from '../modules/shifts/components/QuickShiftSwitchModal';
+import { StartDayModal } from '../modules/shifts/components/StartDayModal';
 import { QuickMovementModal } from '../shared/components/QuickMovementModal';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { formatCurrencyARS } from '../shared/utils/formatters';
@@ -99,8 +102,12 @@ export function AppLayout() {
     currentShift,
     cashDashboard,
     isShiftOpen,
+    isDayOpen,
     openShiftModalVisible,
     closeShiftModalVisible,
+    startDayModalVisible,
+    handoverModalVisible,
+    endDayModalVisible,
     quickSwitchModalVisible,
     quickMovementModalVisible,
     quickMovementDefaultIngreso,
@@ -110,6 +117,12 @@ export function AppLayout() {
     hideOpenShiftModal,
     showCloseShiftModal,
     hideCloseShiftModal,
+    showStartDayModal,
+    hideStartDayModal,
+    showHandoverModal,
+    hideHandoverModal,
+    showEndDayModal,
+    hideEndDayModal,
     showQuickSwitchModal,
     hideQuickSwitchModal,
     showQuickMovementModal,
@@ -374,7 +387,7 @@ export function AppLayout() {
               </div>
               <p className="mt-1 text-xs text-slate-500">
                 {isShiftOpen && currentShift
-                  ? `${currentShift.tipo_turno} · ${currentShift.horas_transcurridas} hs (${currentShift.usuario})`
+                  ? `${currentShift.tipo_turno} · ${currentShift.horas_transcurridas} hs (${currentShift.empleado_nombre ?? currentShift.usuario})`
                   : 'Iniciá turno para habilitar caja y POS'}
               </p>
             </div>
@@ -458,40 +471,46 @@ export function AppLayout() {
                 Control de Cajas (Local / Externa)
               </button>
 
-              {isShiftOpen ? (
-                <button
-                  type="button"
-                  onClick={showCloseShiftModal}
-                  className="flex w-full items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-left text-xs font-semibold text-rose-800 hover:bg-rose-100"
-                >
-                  <Square className="h-4 w-4 text-rose-600" />
-                  Cerrar Turno / Arqueo
-                </button>
+              {isDayOpen || isShiftOpen ? (
+                <>
+                  {isShiftOpen && (
+                    <button
+                      type="button"
+                      onClick={showHandoverModal}
+                      className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <RefreshCw className="h-4 w-4 text-emerald-600" />
+                      Relevo Rápido
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={isDayOpen ? showEndDayModal : showCloseShiftModal}
+                    className="flex w-full items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-left text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                  >
+                    <Square className="h-4 w-4 text-rose-600" />
+                    {isDayOpen ? 'Terminar Día' : 'Cerrar Turno / Arqueo'}
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
-                  onClick={showOpenShiftModal}
+                  onClick={showStartDayModal}
                   className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                 >
                   <Play className="h-4 w-4 text-emerald-600" />
-                  Abrir Turno
+                  Iniciar Día
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={showQuickSwitchModal}
-                className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <RefreshCw className="h-4 w-4 text-slate-500" />
-                Cambio Rápido de Turno
-              </button>
             </div>
           </>
         )}
       </aside>
 
       {/* Modales Globales */}
+      <StartDayModal isOpen={startDayModalVisible} onClose={hideStartDayModal} />
+      <HandoverModal isOpen={handoverModalVisible} onClose={hideHandoverModal} />
+      <EndDayModal isOpen={endDayModalVisible} onClose={hideEndDayModal} />
       <OpenShiftModal isOpen={openShiftModalVisible} onClose={hideOpenShiftModal} />
       <CloseShiftModal isOpen={closeShiftModalVisible} onClose={hideCloseShiftModal} />
       <QuickShiftSwitchModal isOpen={quickSwitchModalVisible} onClose={hideQuickSwitchModal} />

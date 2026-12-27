@@ -26,6 +26,7 @@ import {
   useUpdateConfigItem,
 } from '../../../shared/hooks/useSettings';
 import { ConfigAttributeInputs } from '../components/ConfigAttributeInputs';
+import { EmployeesManager } from '../components/EmployeesManager';
 import type { ConfigHeader, ConfigItem } from '../types/config.types';
 import {
   attributeFormFromItem,
@@ -73,13 +74,14 @@ export function ConfigManagerPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const isSystemSection = selectedHeader === 'PARAMETROS_SISTEMA';
+  const isEmployeesSection = selectedHeader === 'EMPLEADOS';
 
   const { data: configTypes = [] } = useConfigTypes();
   const { data: headers = [] } = useConfigHeaders();
   const { data: catalogue, isLoading } = useCatalogue(
     selectedHeader,
     includeHidden,
-    !isSystemSection
+    !isSystemSection && !isEmployeesSection
   );
   const { data: systemParams = [] } = useSystemParameters();
 
@@ -379,6 +381,22 @@ export function ConfigManagerPage() {
                     )}
                   </button>
                 ))}
+                {group.typeCode === 'TURNOS' && isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectHeader('EMPLEADOS')}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
+                      isEmployeesSection
+                        ? 'bg-emerald-50 font-semibold text-emerald-800'
+                        : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="truncate">Empleados</span>
+                    <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                      Admin
+                    </span>
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -403,9 +421,11 @@ export function ConfigManagerPage() {
           </div>
         </aside>
 
-        {/* Panel derecho: Catálogo o Parámetros de Sistema */}
+        {/* Panel derecho: Empleados, Parámetros de Sistema o Catálogo */}
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-          {isSystemSection ? (
+          {isEmployeesSection && isAdmin ? (
+            <EmployeesManager />
+          ) : isSystemSection ? (
             <>
               <div className="mb-2 flex items-center gap-2 text-amber-800">
                 <ShieldAlert className="h-5 w-5 shrink-0" />

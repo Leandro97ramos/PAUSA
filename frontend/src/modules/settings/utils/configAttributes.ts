@@ -52,6 +52,9 @@ export interface TypedAttributeFormState {
   // METODOS_PAGO
   impactaCajaFisica: boolean;
   comision: string;
+  // TIPO_TURNO
+  horaInicio: string;
+  orden: string;
 }
 
 export function createDefaultAttributeForm(headerCode: string): TypedAttributeFormState {
@@ -64,6 +67,8 @@ export function createDefaultAttributeForm(headerCode: string): TypedAttributeFo
     utilidadSugerida: '',
     impactaCajaFisica: false,
     comision: '0',
+    horaInicio: '',
+    orden: '',
   };
 }
 
@@ -107,6 +112,12 @@ export function attributeFormFromItem(
         ...base,
         impactaCajaFisica: Boolean(attrs.impacta_caja_fisica),
         comision: attrs.comision != null ? String(attrs.comision) : '0',
+      };
+    case 'TIPO_TURNO':
+      return {
+        ...base,
+        horaInicio: attrs.hora_inicio != null ? String(attrs.hora_inicio) : '',
+        orden: attrs.orden != null ? String(attrs.orden) : '',
       };
     default:
       return base;
@@ -187,6 +198,27 @@ export function buildAttributesPayload(
         },
       };
     }
+    case 'TIPO_TURNO': {
+      const next = { ...base };
+      if (form.horaInicio.trim() !== '') {
+        if (!/^\d{1,2}:\d{2}$/.test(form.horaInicio.trim())) {
+          return { atributos: base, error: 'La hora de inicio debe tener formato HH:mm (ej: 08:00).' };
+        }
+        next.hora_inicio = form.horaInicio.trim();
+      } else {
+        delete next.hora_inicio;
+      }
+      if (form.orden.trim() !== '') {
+        const ord = Number(form.orden);
+        if (!Number.isInteger(ord) || ord < 0) {
+          return { atributos: base, error: 'El orden debe ser un entero mayor o igual a 0.' };
+        }
+        next.orden = ord;
+      } else {
+        delete next.orden;
+      }
+      return { atributos: next };
+    }
     default:
       return { atributos: base };
   }
@@ -252,6 +284,12 @@ export function formatConfigAttributeSummary(headerCode: string, item: ConfigIte
       }
       return parts.join(' · ');
     }
+    case 'TIPO_TURNO': {
+      const parts: string[] = [];
+      if (attrs.hora_inicio) parts.push(`Inicio ${attrs.hora_inicio}`);
+      if (attrs.orden != null) parts.push(`Orden ${attrs.orden}`);
+      return parts.length > 0 ? parts.join(' · ') : '—';
+    }
     default:
       return item.descripcion || '—';
   }
@@ -264,5 +302,6 @@ export function hasTypedAttributes(headerCode: string): boolean {
     'BILLETES_RAPIDOS',
     'CATEGORIAS',
     'METODOS_PAGO',
+    'TIPO_TURNO',
   ].includes(headerCode.toUpperCase());
 }

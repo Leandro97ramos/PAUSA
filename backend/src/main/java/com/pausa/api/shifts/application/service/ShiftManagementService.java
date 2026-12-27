@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.application.service;
 
+import com.pausa.api.auth.domain.port.out.EmployeeRepositoryPort;
 import com.pausa.api.auth.domain.port.out.UserRepositoryPort;
 import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
@@ -35,6 +36,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
     private final ShiftTreasuryPort shiftTreasuryPort;
     private final ConfigValidationPort configValidationPort;
     private final ConfigLookupPort configLookupPort;
+    private final EmployeeRepositoryPort employeeRepository;
     private final UserRepositoryPort userRepositoryPort;
     private final PendingShiftWarningsPort pendingShiftWarningsPort;
     private final CurrentUserPort currentUserPort;
@@ -44,6 +46,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
             ShiftTreasuryPort shiftTreasuryPort,
             ConfigValidationPort configValidationPort,
             ConfigLookupPort configLookupPort,
+            EmployeeRepositoryPort employeeRepository,
             UserRepositoryPort userRepositoryPort,
             PendingShiftWarningsPort pendingShiftWarningsPort,
             CurrentUserPort currentUserPort
@@ -52,6 +55,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
         this.shiftTreasuryPort = shiftTreasuryPort;
         this.configValidationPort = configValidationPort;
         this.configLookupPort = configLookupPort;
+        this.employeeRepository = employeeRepository;
         this.userRepositoryPort = userRepositoryPort;
         this.pendingShiftWarningsPort = pendingShiftWarningsPort;
         this.currentUserPort = currentUserPort;
@@ -63,11 +67,11 @@ public class ShiftManagementService implements ManageShiftUseCase {
         Long companyId = currentUserPort.getCurrentCompanyId();
         Long userId = currentUserPort.getCurrentUserId();
 
-        // RN-TUR-02: Un solo turno abierto por usuario y sucursal
-        if (shiftRepository.findOpenByCompanyAndUser(companyId, userId).isPresent()) {
+        // RN-TUR-02: Un solo turno abierto por sucursal
+        if (shiftRepository.findOpenByCompany(companyId).isPresent()) {
             throw new ConflictException(
                     "TUR_ALREADY_OPEN",
-                    "Ya tenés un turno ABIERTO en esta sucursal. Debés cerrarlo antes de abrir uno nuevo."
+                    "Ya existe un turno ABIERTO en esta sucursal. Debés cerrarlo o hacer relevo rápido antes de abrir uno nuevo."
             );
         }
 
@@ -119,7 +123,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
         Long companyId = currentUserPort.getCurrentCompanyId();
         Long userId = currentUserPort.getCurrentUserId();
 
-        Shift openShift = shiftRepository.findOpenByCompanyAndUser(companyId, userId)
+        Shift openShift = shiftRepository.findOpenByCompany(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "TUR_NO_OPEN_SHIFT",
                         "No hay un turno ABIERTO para cerrar"
@@ -150,7 +154,11 @@ public class ShiftManagementService implements ManageShiftUseCase {
                 openShift.id(),
                 openShift.companyId(),
                 openShift.userId(),
+                openShift.empleadoId(),
                 openShift.tipoTurnoConfigId(),
+                openShift.jornadaId(),
+                openShift.turnoAnteriorId(),
+                openShift.saldoHeredado(),
                 openShift.fechaApertura(),
                 Instant.now(),
                 Shift.ShiftStatus.CERRADO,
@@ -163,16 +171,20 @@ public class ShiftManagementService implements ManageShiftUseCase {
     @Override
     public Optional<ActiveShiftView> getCurrentShift() {
         Long companyId = currentUserPort.getCurrentCompanyId();
-        Long userId = currentUserPort.getCurrentUserId();
         Instant now = Instant.now();
 
-        return shiftRepository.findOpenByCompanyAndUser(companyId, userId)
+        return shiftRepository.findOpenByCompany(companyId)
                 .map(shift -> {
                     var cashSession = shiftTreasuryPort.findByTurnoId(shift.id()).orElse(null);
                     String tipoNombre = configLookupPort.findDetailNameById(shift.tipoTurnoConfigId()).orElse("Turno");
+                    String operatorName = shift.empleadoId() != null
+                            ? employeeRepository.findNamesByIds(Set.of(shift.empleadoId()))
+                                    .getOrDefault(shift.empleadoId(), "Empleado #" + shift.empleadoId())
+                            : userRepositoryPort.findNamesByIds(Set.of(shift.userId()))
+                                    .getOrDefault(shift.userId(), currentUserPort.getCurrentNombre());
                     return new ActiveShiftView(
                             shift,
-                            currentUserPort.getCurrentNombre(),
+                            operatorName,
                             tipoNombre,
                             shift.formatElapsedHours(now),
                             cashSession
@@ -187,6 +199,11 @@ public class ShiftManagementService implements ManageShiftUseCase {
         int safeSize = Math.min(Math.max(size, 1), 100);
 
         var paged = shiftRepository.findHistoryByCompany(companyId, safePage, safeSize);
+        Set<Long> employeeIds = paged.items().stream()
+                .map(Shift::empleadoId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> employeeNames = employeeRepository.findNamesByIds(employeeIds);
         Set<Long> userIds = paged.items().stream().map(Shift::userId).collect(Collectors.toSet());
         Map<Long, String> userNames = userRepositoryPort.findNamesByIds(userIds);
         Instant now = Instant.now();
@@ -194,7 +211,9 @@ public class ShiftManagementService implements ManageShiftUseCase {
         List<ShiftHistoryItemView> views = paged.items().stream()
                 .map(shift -> new ShiftHistoryItemView(
                         shift,
-                        userNames.getOrDefault(shift.userId(), "Usuario #" + shift.userId()),
+                        shift.empleadoId() != null && employeeNames.containsKey(shift.empleadoId())
+                                ? employeeNames.get(shift.empleadoId())
+                                : userNames.getOrDefault(shift.userId(), "Usuario #" + shift.userId()),
                         configLookupPort.findDetailNameById(shift.tipoTurnoConfigId()).orElse("Turno"),
                         shift.formatElapsedHours(now),
                         shiftTreasuryPort.findByTurnoId(shift.id()).orElse(null)
