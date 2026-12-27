@@ -74,6 +74,11 @@ public class InventoryPersistenceAdapter implements
     }
 
     @Override
+    public boolean existsByElementoIdAndCompanyIdNot(Long elementoId, Long companyId) {
+        return productRepository.existsByElementoIdAndCompanyIdNot(elementoId, companyId);
+    }
+
+    @Override
     public SearchProductsQuery.PagedResult<Product> search(
             Long companyId,
             SearchProductsQuery.SearchFilter filter,

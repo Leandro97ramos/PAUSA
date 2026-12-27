@@ -3,6 +3,7 @@ package com.pausa.api.inventory.application.service;
 import com.pausa.api.config.domain.model.ConfigDetail;
 import com.pausa.api.config.domain.port.in.GetCatalogueQuery;
 import com.pausa.api.config.domain.port.in.ManageConfigDetailUseCase;
+import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.inventory.domain.exception.InventoryValidationException;
 import com.pausa.api.inventory.domain.model.Element;
 import com.pausa.api.inventory.domain.model.Product;
@@ -47,6 +48,8 @@ class ProductCsvImportServiceTest {
     @Mock
     private ManageConfigDetailUseCase manageConfigDetailUseCase;
     @Mock
+    private ConfigLookupPort configLookupPort;
+    @Mock
     private CurrentUserPort currentUserPort;
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -61,6 +64,7 @@ class ProductCsvImportServiceTest {
                 priceHistoryRepository,
                 getCatalogueQuery,
                 manageConfigDetailUseCase,
+                configLookupPort,
                 currentUserPort,
                 transactionTemplate
         );
@@ -209,5 +213,55 @@ class ProductCsvImportServiceTest {
         assertThat(result.detalleErrores().get(1).motivo()).contains("duplicado dentro del mismo archivo");
         assertThat(result.detalleErrores().get(2).motivo()).contains("duplicado en la empresa");
         assertThat(result.detalleErrores().get(3).motivo()).contains("redondeo inválido");
+    }
+
+    @Test
+    void shouldReuseSharedElementFromOtherCompanyAndSanitizePrivateBrandOnCsvImport() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(getCatalogueQuery.getCatalogue("MARCAS", false))
+                .thenReturn(new GetCatalogueQuery.CatalogueResult("MARCAS", List.of(
+                        new ConfigDetail(10L, 1L, "MARCAS", null, "Coca-Cola", "COCA_COLA", null, null, false, Map.of(), true, Instant.now())
+                )));
+        when(getCatalogueQuery.getCatalogue("CATEGORIAS", false))
+                .thenReturn(new GetCatalogueQuery.CatalogueResult("CATEGORIAS", List.of(
+                        new ConfigDetail(20L, 2L, "CATEGORIAS", null, "Bebidas", "BEBIDAS", null, null, false, Map.of("utilidad_sugerida", 40), true, Instant.now())
+                )));
+        when(getCatalogueQuery.getCatalogue("UNIDADES_MEDIDA", false))
+                .thenReturn(new GetCatalogueQuery.CatalogueResult("UNIDADES_MEDIDA", List.of(
+                        new ConfigDetail(30L, 3L, "UNIDADES_MEDIDA", null, "Unidad", "UNIDAD", null, null, false, Map.of(), true, Instant.now())
+                )));
+        when(getCatalogueQuery.getCatalogue("ALICUOTAS_IVA", false))
+                .thenReturn(new GetCatalogueQuery.CatalogueResult("ALICUOTAS_IVA", List.of()));
+
+        Element existingFromK1 = new Element(77L, "7795555", "Coca 500", null, 999L, 20L, 30L, null, Instant.now());
+        when(elementRepository.findByCodigoBarras("7795555")).thenReturn(Optional.of(existingFromK1));
+        when(productRepository.existsByElementoIdAndCompanyId(77L, 2L)).thenReturn(false);
+        when(configLookupPort.isOwnedByOtherCompany(999L, 2L)).thenReturn(true);
+        when(configLookupPort.isOwnedByOtherCompany(20L, 2L)).thenReturn(false);
+        when(configLookupPort.isOwnedByOtherCompany(30L, 2L)).thenReturn(false);
+        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(productRepository.save(any())).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
+            return new Product(300L, p.element(), p.companyId(), p.proveedorId(), p.ivaConfigId(),
+                    p.precioCosto(), p.stockActual(), p.stockMinimo(), p.stockIdeal(), p.ubicacion(),
+                    p.visible(), p.version(), p.precioActualizadoAt(), p.ultimaVentaAt(), p.updatedAt(), p.listasPrecios());
+        });
+
+        String csv = "codigo_barras,nombre,marca,categoria,unidad_medida,precio_costo,stock_actual\n"
+                + "7795555,Coca 500,Coca-Cola,Bebidas,Unidad,1200,8\n";
+
+        var result = service.importCsv(
+                new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)),
+                "k2.csv"
+        );
+
+        assertThat(result.importados()).isEqualTo(1);
+        assertThat(result.errores()).isZero();
+        verify(manageConfigDetailUseCase, never()).create(any());
+        verify(elementRepository).save(argThat(e -> e.id().equals(77L) && e.marcaConfigId().equals(10L)));
+        verify(productRepository).save(argThat(p -> p.companyId().equals(2L)
+                && p.element().id().equals(77L)
+                && p.precioCosto().compareTo(new BigDecimal("1200")) == 0
+                && p.stockActual().compareTo(new BigDecimal("8")) == 0));
     }
 }

@@ -3,6 +3,7 @@ package com.pausa.api.inventory.application.service;
 import com.pausa.api.config.domain.model.ConfigDetail;
 import com.pausa.api.config.domain.port.in.GetCatalogueQuery;
 import com.pausa.api.config.domain.port.in.ManageConfigDetailUseCase;
+import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.inventory.domain.exception.InventoryValidationException;
 import com.pausa.api.inventory.domain.model.Element;
 import com.pausa.api.inventory.domain.model.PriceHistoryEntry;
@@ -50,6 +51,7 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
     private final PriceHistoryRepositoryPort priceHistoryRepository;
     private final GetCatalogueQuery getCatalogueQuery;
     private final ManageConfigDetailUseCase manageConfigDetailUseCase;
+    private final ConfigLookupPort configLookupPort;
     private final CurrentUserPort currentUserPort;
     private final TransactionTemplate transactionTemplate;
 
@@ -59,6 +61,7 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
             PriceHistoryRepositoryPort priceHistoryRepository,
             GetCatalogueQuery getCatalogueQuery,
             ManageConfigDetailUseCase manageConfigDetailUseCase,
+            ConfigLookupPort configLookupPort,
             CurrentUserPort currentUserPort,
             TransactionTemplate transactionTemplate
     ) {
@@ -67,6 +70,7 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
         this.priceHistoryRepository = priceHistoryRepository;
         this.getCatalogueQuery = getCatalogueQuery;
         this.manageConfigDetailUseCase = manageConfigDetailUseCase;
+        this.configLookupPort = configLookupPort;
         this.currentUserPort = currentUserPort;
         this.transactionTemplate = transactionTemplate;
     }
@@ -227,25 +231,44 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
                 );
             }
 
-            ConfigDetail marca = resolveOrCreateCatalogItem(HEADER_MARCAS, marcaName, brandCache);
-            ConfigDetail categoria = resolveOrCreateCatalogItem(HEADER_CATEGORIAS, categoriaName, categoryCache);
-            ConfigDetail unidad = resolveOrCreateCatalogItem(HEADER_UNIDADES, unidadName, unitCache);
-
             Instant now = Instant.now();
-            Element element = existingElementOpt.orElseGet(() -> elementRepository.save(new Element(
-                    null,
-                    barcode,
-                    nombre,
-                    descripcion,
-                    marca.id(),
-                    categoria.id(),
-                    unidad.id(),
-                    url,
-                    now
-            )));
+            Element element;
+            BigDecimal defaultMargin;
+            if (existingElementOpt.isPresent()) {
+                Element existingElement = existingElementOpt.get();
+                // NO crear ítems privados innecesarios si el elemento ya existe; solo buscar en cache
+                ConfigDetail cachedMarca = findInCatalogCache(marcaName, brandCache);
+                ConfigDetail cachedCategoria = findInCatalogCache(categoriaName, categoryCache);
+                ConfigDetail cachedUnidad = findInCatalogCache(unidadName, unitCache);
+
+                element = sanitizeSharedElementCatalogRefs(
+                        existingElement,
+                        globalIdOrNull(cachedMarca),
+                        globalIdOrNull(cachedCategoria),
+                        globalIdOrNull(cachedUnidad),
+                        companyId
+                );
+                defaultMargin = cachedCategoria != null ? extractSuggestedMargin(cachedCategoria) : BigDecimal.ZERO;
+            } else {
+                ConfigDetail marca = resolveOrCreateCatalogItem(HEADER_MARCAS, marcaName, brandCache);
+                ConfigDetail categoria = resolveOrCreateCatalogItem(HEADER_CATEGORIAS, categoriaName, categoryCache);
+                ConfigDetail unidad = resolveOrCreateCatalogItem(HEADER_UNIDADES, unidadName, unitCache);
+
+                element = elementRepository.save(new Element(
+                        null,
+                        barcode,
+                        nombre,
+                        descripcion,
+                        marca.id(),
+                        categoria.id(),
+                        unidad.id(),
+                        url,
+                        now
+                ));
+                defaultMargin = extractSuggestedMargin(categoria);
+            }
 
             BigDecimal cost = precioCosto != null ? precioCosto : BigDecimal.ZERO;
-            BigDecimal defaultMargin = extractSuggestedMargin(categoria);
             BigDecimal finalPriceLista1 = PricingCalculator.calculateFinalPrice(cost, defaultMargin, roundingRule);
 
             List<ProductPrice> priceLists = List.of(
@@ -295,6 +318,76 @@ public class ProductCsvImportService implements ImportProductsCsvUseCase {
             cache.putIfAbsent(normalizeKey(item.code()), item);
         }
         return cache;
+    }
+
+    private ConfigDetail findInCatalogCache(String rawName, Map<String, ConfigDetail> cache) {
+        String key = normalizeKey(rawName);
+        ConfigDetail existing = cache.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        String code = toSlugCode(rawName);
+        return cache.get(normalizeKey(code));
+    }
+
+    private static Long globalIdOrNull(ConfigDetail detail) {
+        return (detail != null && detail.companyId() == null) ? detail.id() : null;
+    }
+
+    private Element sanitizeSharedElementCatalogRefs(
+            Element existingElement,
+            Long preferredGlobalMarcaId,
+            Long preferredGlobalCategoriaId,
+            Long preferredGlobalUnidadId,
+            Long currentCompanyId
+    ) {
+        Long resolvedMarcaId = resolveSafeSharedRef(
+                existingElement.marcaConfigId(), preferredGlobalMarcaId, HEADER_MARCAS, "GENERICA", currentCompanyId
+        );
+        Long resolvedCategoriaId = resolveSafeSharedRef(
+                existingElement.categoriaConfigId(), preferredGlobalCategoriaId, HEADER_CATEGORIAS, "ALMACEN", currentCompanyId
+        );
+        Long resolvedUnidadId = resolveSafeSharedRef(
+                existingElement.unidadConfigId(), preferredGlobalUnidadId, HEADER_UNIDADES, "UNIDAD", currentCompanyId
+        );
+
+        boolean changed = !Objects.equals(existingElement.marcaConfigId(), resolvedMarcaId)
+                || !Objects.equals(existingElement.categoriaConfigId(), resolvedCategoriaId)
+                || !Objects.equals(existingElement.unidadConfigId(), resolvedUnidadId);
+
+        if (!changed) {
+            return existingElement;
+        }
+
+        return elementRepository.save(new Element(
+                existingElement.id(),
+                existingElement.codigoBarras(),
+                existingElement.nombre(),
+                existingElement.descripcion(),
+                resolvedMarcaId,
+                resolvedCategoriaId,
+                resolvedUnidadId,
+                existingElement.imagenUrl(),
+                existingElement.createdAt()
+        ));
+    }
+
+    private Long resolveSafeSharedRef(
+            Long currentRefId,
+            Long preferredGlobalRefId,
+            String headerCode,
+            String fallbackGlobalCode,
+            Long currentCompanyId
+    ) {
+        if (!configLookupPort.isOwnedByOtherCompany(currentRefId, currentCompanyId)) {
+            return currentRefId;
+        }
+        if (preferredGlobalRefId != null) {
+            return preferredGlobalRefId;
+        }
+        return configLookupPort.findGlobalDetailByHeaderAndCode(headerCode, fallbackGlobalCode)
+                .map(ConfigLookupPort.ConfigDetailSummary::id)
+                .orElse(currentRefId);
     }
 
     private ConfigDetail resolveOrCreateCatalogItem(

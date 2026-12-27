@@ -203,6 +203,11 @@ public class SaleService implements
             );
         }
 
+        // Aislamiento multi-kiosco: validar pertenencia del cliente en ventas NO fiadas (las fiadas lo validan en validateAndRegisterCharge)
+        if (command.clienteId() != null && allocation.montoFiado().compareTo(BigDecimal.ZERO) == 0) {
+            customerCreditPort.validateCustomerBelongsToCompany(companyId, command.clienteId());
+        }
+
         Instant now = Instant.now();
         Sale savedSale = saleRepository.save(new Sale(
                 null,

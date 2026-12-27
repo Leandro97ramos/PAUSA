@@ -412,4 +412,36 @@ class ConfigServiceTest {
         ))).isInstanceOf(ConfigValidationException.class)
                 .hasMessageContaining("negativo");
     }
+
+    @Test
+    void shouldRejectParentFromAnotherCompanyOnCreateAndUpdate() {
+        var foreignParent = new ConfigDetail(
+                500L, 2L, "MARCAS", 1L,
+                "Marca Privada K1", "PRIVADA_K1", null, null,
+                false, Map.of(), true, Instant.now()
+        );
+        when(headerRepository.findByCode("MARCAS"))
+                .thenReturn(Optional.of(new ConfigHeader(2L, 1L, "Marcas", "MARCAS", true, Instant.now())));
+        when(detailRepository.findDetailById(500L)).thenReturn(Optional.of(foreignParent));
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.create(new ManageConfigDetailUseCase.CreateConfigDetailCommand(
+                "MARCAS", false, "Submarca K2", "SUBMARCA_K2", null, 500L, Map.of()
+        )))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("otra sucursal");
+
+        var ownK2Item = new ConfigDetail(
+                600L, 2L, "MARCAS", 2L,
+                "Propia K2", "PROPIA_K2", null, null,
+                false, Map.of(), true, Instant.now()
+        );
+        when(detailRepository.findDetailById(600L)).thenReturn(Optional.of(ownK2Item));
+
+        assertThatThrownBy(() -> service.update(600L, new ManageConfigDetailUseCase.UpdateConfigDetailCommand(
+                null, null, null, 500L, null, null
+        )))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("otra sucursal");
+    }
 }

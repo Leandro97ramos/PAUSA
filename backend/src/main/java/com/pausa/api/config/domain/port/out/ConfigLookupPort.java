@@ -20,4 +20,10 @@ public interface ConfigLookupPort {
     Optional<ConfigDetailSummary> findDetailSummaryById(Long detailId);
 
     Optional<ConfigDetailSummary> findDetailByHeaderAndCode(String headerCode, String detailCode, Long companyId);
+
+    boolean isGlobalDetail(Long detailId);
+
+    boolean isOwnedByOtherCompany(Long detailId, Long companyId);
+
+    Optional<ConfigDetailSummary> findGlobalDetailByHeaderAndCode(String headerCode, String detailCode);
 }

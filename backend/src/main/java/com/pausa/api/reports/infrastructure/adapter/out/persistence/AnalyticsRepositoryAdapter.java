@@ -269,6 +269,7 @@ public class AnalyticsRepositoryAdapter implements AnalyticsRepositoryPort {
                 JOIN elementos e ON e.id = p.elemento_id
                 JOIN configuracion_detalle cat ON cat.id = e.categoria_id
                 WHERE mp.unidades > 0
+                  AND p.company_id = :companyId
                 GROUP BY p.id, e.codigo_barras, e.nombre, cat.name
                 ORDER BY unidades_vendidas DESC, ingresos_netos DESC
                 LIMIT :limite

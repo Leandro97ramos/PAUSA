@@ -195,6 +195,10 @@ public class ConfigService implements
             );
         }
 
+        if (command.parentId() != null) {
+            validateParentDetail(command.parentId(), header.id(), targetCompanyId, null);
+        }
+
         Map<String, Object> validatedAttributes = validateAndNormalizeAttributes(
                 header.code(),
                 command.attribute() != null ? command.attribute() : Map.of()
@@ -294,6 +298,10 @@ public class ConfigService implements
                     "CFG_DUPLICATE_CODE",
                     "Ya existe otro ítem activo con código '" + normalizedCode + "'"
             );
+        }
+
+        if (command.parentId() != null) {
+            validateParentDetail(command.parentId(), existing.configHeaderId(), existing.companyId(), existing.id());
         }
 
         Map<String, Object> targetAttributes = command.attribute() != null
@@ -399,6 +407,88 @@ public class ConfigService implements
                                 d.visible(),
                                 d.attribute()
                         )));
+    }
+
+    @Override
+    public boolean isGlobalDetail(Long detailId) {
+        if (detailId == null) {
+            return false;
+        }
+        return detailRepository.findDetailById(detailId)
+                .map(d -> d.companyId() == null)
+                .orElse(false);
+    }
+
+    @Override
+    public boolean isOwnedByOtherCompany(Long detailId, Long companyId) {
+        if (detailId == null) {
+            return false;
+        }
+        return detailRepository.findDetailById(detailId)
+                .map(d -> d.companyId() != null && !d.companyId().equals(companyId))
+                .orElse(false);
+    }
+
+    @Override
+    public java.util.Optional<ConfigDetailSummary> findGlobalDetailByHeaderAndCode(
+            String headerCode,
+            String detailCode
+    ) {
+        if (headerCode == null || detailCode == null) {
+            return java.util.Optional.empty();
+        }
+        return headerRepository.findByCode(headerCode.trim().toUpperCase(Locale.ROOT))
+                .flatMap(header -> detailRepository.findCatalogueItems(header.id(), null, false).stream()
+                        .filter(d -> d.companyId() == null && d.visible() && detailCode.trim().equalsIgnoreCase(d.code()))
+                        .findFirst()
+                        .map(d -> new ConfigDetailSummary(
+                                d.id(),
+                                header.code(),
+                                d.code(),
+                                d.name(),
+                                d.visible(),
+                                d.attribute()
+                        )));
+    }
+
+    private void validateParentDetail(Long parentId, Long expectedHeaderId, Long targetCompanyId, Long selfId) {
+        if (selfId != null && selfId.equals(parentId)) {
+            throw new ConfigValidationException(
+                    "CFG_INVALID_PARENT",
+                    "Un ítem no puede ser padre de sí mismo"
+            );
+        }
+
+        ConfigDetail parent = detailRepository.findDetailById(parentId)
+                .orElseThrow(() -> new ConfigValidationException(
+                        "CFG_PARENT_NOT_FOUND",
+                        "El ítem padre ID " + parentId + " no existe"
+                ));
+
+        if (!parent.visible()) {
+            throw new ConfigValidationException(
+                    "CFG_PARENT_INACTIVE",
+                    "El ítem padre '" + parent.name() + "' está desactivado"
+            );
+        }
+
+        if (!expectedHeaderId.equals(parent.configHeaderId())) {
+            throw new ConfigValidationException(
+                    "CFG_PARENT_HEADER_MISMATCH",
+                    "El ítem padre ID " + parentId + " no pertenece a la misma cabecera"
+            );
+        }
+
+        if (targetCompanyId == null) {
+            if (parent.companyId() != null) {
+                throw new ConfigValidationException(
+                        "CFG_COMPANY_MISMATCH",
+                        "Un ítem global no puede referenciar un padre privado de sucursal"
+                );
+            }
+        } else if (parent.companyId() != null && !parent.companyId().equals(targetCompanyId)) {
+            throw new AccessDeniedException("El ítem padre pertenece a otra sucursal");
+        }
     }
 
     private Map<String, Object> validateAndNormalizeAttributes(String headerCode, Map<String, Object> rawAttrs) {

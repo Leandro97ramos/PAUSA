@@ -2,6 +2,7 @@ package com.pausa.api.inventory.application.service;
 
 import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
+import com.pausa.api.contacts.domain.port.out.SupplierValidationPort;
 import com.pausa.api.inventory.domain.exception.InventoryValidationException;
 import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
@@ -43,6 +44,7 @@ public class InventoryService implements
     private final PriceHistoryRepositoryPort priceHistoryRepository;
     private final ConfigValidationPort configValidationPort;
     private final ConfigLookupPort configLookupPort;
+    private final SupplierValidationPort supplierValidationPort;
     private final CurrentUserPort currentUserPort;
 
     public InventoryService(
@@ -51,6 +53,7 @@ public class InventoryService implements
             PriceHistoryRepositoryPort priceHistoryRepository,
             ConfigValidationPort configValidationPort,
             ConfigLookupPort configLookupPort,
+            SupplierValidationPort supplierValidationPort,
             CurrentUserPort currentUserPort
     ) {
         this.elementRepository = elementRepository;
@@ -58,6 +61,7 @@ public class InventoryService implements
         this.priceHistoryRepository = priceHistoryRepository;
         this.configValidationPort = configValidationPort;
         this.configLookupPort = configLookupPort;
+        this.supplierValidationPort = supplierValidationPort;
         this.currentUserPort = currentUserPort;
     }
 
@@ -69,6 +73,11 @@ public class InventoryService implements
 
         validateCatalogReferences(command.identidad(), command.finanzas().ivaConfigId(), companyId);
 
+        LogisticsInput logistics = command.logistica();
+        if (logistics != null && logistics.proveedorId() != null) {
+            supplierValidationPort.validateSupplierBelongsToCompany(logistics.proveedorId(), companyId);
+        }
+
         String barcode = command.identidad().codigoBarras().trim();
         Element element = elementRepository.findByCodigoBarras(barcode)
                 .map(existingElement -> {
@@ -79,7 +88,14 @@ public class InventoryService implements
                                 "Ya existe un producto registrado con el código de barras " + barcode
                         );
                     }
-                    return existingElement;
+                    // Anti-fuga: si el elemento fue creado con referencias privadas de otra empresa, sanearlas a globales
+                    return sanitizeSharedElementCatalogRefs(
+                            existingElement,
+                            command.identidad().marcaConfigId(),
+                            command.identidad().categoriaConfigId(),
+                            command.identidad().unidadConfigId(),
+                            companyId
+                    );
                 })
                 .orElseGet(() -> elementRepository.save(new Element(
                         null,
@@ -102,7 +118,6 @@ public class InventoryService implements
         );
 
         Instant now = Instant.now();
-        LogisticsInput logistics = command.logistica();
         Product toSave = new Product(
                 null,
                 element,
@@ -161,27 +176,60 @@ public class InventoryService implements
             );
         }
 
-        validateCatalogReferences(command.identidad(), command.finanzas().ivaConfigId(), companyId);
-
-        String newBarcode = command.identidad().codigoBarras().trim();
-        if (elementRepository.existsByCodigoBarrasAndIdNot(newBarcode, existing.element().id())) {
-            throw new ConflictException(
-                    "INV_DUPLICATE_BARCODE",
-                    "El código de barras " + newBarcode + " ya pertenece a otro artículo"
-            );
+        LogisticsInput logistics = command.logistica();
+        if (logistics != null && logistics.proveedorId() != null) {
+            supplierValidationPort.validateSupplierBelongsToCompany(logistics.proveedorId(), companyId);
         }
 
-        Element updatedElement = elementRepository.save(new Element(
-                existing.element().id(),
-                newBarcode,
-                command.identidad().nombre().trim(),
-                command.identidad().descripcion(),
-                command.identidad().marcaConfigId(),
-                command.identidad().categoriaConfigId(),
-                command.identidad().unidadConfigId(),
-                command.identidad().imagenUrl(),
-                existing.element().createdAt()
-        ));
+        String newBarcode = command.identidad().codigoBarras().trim();
+        String newNombre = command.identidad().nombre().trim();
+        boolean identityChanged = !java.util.Objects.equals(existing.element().codigoBarras(), newBarcode)
+                || !java.util.Objects.equals(existing.element().nombre(), newNombre)
+                || !java.util.Objects.equals(existing.element().descripcion(), command.identidad().descripcion())
+                || !java.util.Objects.equals(existing.element().marcaConfigId(), command.identidad().marcaConfigId())
+                || !java.util.Objects.equals(existing.element().categoriaConfigId(), command.identidad().categoriaConfigId())
+                || !java.util.Objects.equals(existing.element().unidadConfigId(), command.identidad().unidadConfigId())
+                || !java.util.Objects.equals(existing.element().imagenUrl(), command.identidad().imagenUrl());
+
+        Element updatedElement = existing.element();
+        if (!identityChanged) {
+            // Caso 1: solo se editan datos propios de productos (costo, precios, IVA, stock, ubicación, proveedor)
+            if (command.finanzas().ivaConfigId() != null) {
+                configValidationPort.validateDetailBelongsToHeader(command.finanzas().ivaConfigId(), HEADER_IVA, companyId);
+            }
+        } else {
+            boolean sharedElement = productRepository.existsByElementoIdAndCompanyIdNot(existing.element().id(), companyId);
+            if (sharedElement) {
+                // Caso 2: el elemento es compartido con otra sucursal -> no permitir modificar datos maestros
+                throw new ConflictException(
+                        "INV_SHARED_ELEMENT_IMMUTABLE",
+                        "Los datos maestros del artículo (código de barras, nombre, marca, categoría, unidad o imagen) "
+                                + "son compartidos con otra sucursal y no pueden modificarse. Solo podés editar precios, "
+                                + "stock, ubicación, IVA o proveedor."
+                );
+            }
+
+            // Caso 3: el elemento pertenece exclusivamente a este kiosco
+            validateCatalogReferences(command.identidad(), command.finanzas().ivaConfigId(), companyId);
+            if (elementRepository.existsByCodigoBarrasAndIdNot(newBarcode, existing.element().id())) {
+                throw new ConflictException(
+                        "INV_DUPLICATE_BARCODE",
+                        "El código de barras " + newBarcode + " ya pertenece a otro artículo"
+                );
+            }
+
+            updatedElement = elementRepository.save(new Element(
+                    existing.element().id(),
+                    newBarcode,
+                    newNombre,
+                    command.identidad().descripcion(),
+                    command.identidad().marcaConfigId(),
+                    command.identidad().categoriaConfigId(),
+                    command.identidad().unidadConfigId(),
+                    command.identidad().imagenUrl(),
+                    existing.element().createdAt()
+            ));
+        }
 
         RoundingRule resolvedRounding = resolveRoundingRule(command.finanzas().redondeo(), companyId);
         List<ProductPrice> computedPrices = computePriceLists(
@@ -204,7 +252,6 @@ public class InventoryService implements
                 || previousLista1.compareTo(newLista1) != 0;
 
         Instant now = Instant.now();
-        LogisticsInput logistics = command.logistica();
         Product toUpdate = new Product(
                 existing.id(),
                 updatedElement,
@@ -413,6 +460,62 @@ public class InventoryService implements
             );
         }
         return raw;
+    }
+
+    private Element sanitizeSharedElementCatalogRefs(
+            Element existingElement,
+            Long preferredMarcaId,
+            Long preferredCategoriaId,
+            Long preferredUnidadId,
+            Long currentCompanyId
+    ) {
+        Long resolvedMarcaId = resolveSafeSharedRef(
+                existingElement.marcaConfigId(), preferredMarcaId, HEADER_MARCAS, "GENERICA", currentCompanyId
+        );
+        Long resolvedCategoriaId = resolveSafeSharedRef(
+                existingElement.categoriaConfigId(), preferredCategoriaId, HEADER_CATEGORIAS, "ALMACEN", currentCompanyId
+        );
+        Long resolvedUnidadId = resolveSafeSharedRef(
+                existingElement.unidadConfigId(), preferredUnidadId, HEADER_UNIDADES, "UNIDAD", currentCompanyId
+        );
+
+        boolean changed = !java.util.Objects.equals(existingElement.marcaConfigId(), resolvedMarcaId)
+                || !java.util.Objects.equals(existingElement.categoriaConfigId(), resolvedCategoriaId)
+                || !java.util.Objects.equals(existingElement.unidadConfigId(), resolvedUnidadId);
+
+        if (!changed) {
+            return existingElement;
+        }
+
+        return elementRepository.save(new Element(
+                existingElement.id(),
+                existingElement.codigoBarras(),
+                existingElement.nombre(),
+                existingElement.descripcion(),
+                resolvedMarcaId,
+                resolvedCategoriaId,
+                resolvedUnidadId,
+                existingElement.imagenUrl(),
+                existingElement.createdAt()
+        ));
+    }
+
+    private Long resolveSafeSharedRef(
+            Long currentRefId,
+            Long preferredRefId,
+            String headerCode,
+            String fallbackGlobalCode,
+            Long currentCompanyId
+    ) {
+        if (!configLookupPort.isOwnedByOtherCompany(currentRefId, currentCompanyId)) {
+            return currentRefId;
+        }
+        if (preferredRefId != null && configLookupPort.isGlobalDetail(preferredRefId)) {
+            return preferredRefId;
+        }
+        return configLookupPort.findGlobalDetailByHeaderAndCode(headerCode, fallbackGlobalCode)
+                .map(ConfigLookupPort.ConfigDetailSummary::id)
+                .orElse(currentRefId);
     }
 
     private void validateCatalogReferences(IdentityInput identity, Long ivaConfigId, Long companyId) {

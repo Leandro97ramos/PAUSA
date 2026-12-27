@@ -386,4 +386,29 @@ class SaleServiceTest {
         assertThat(finalResult.quickSale().saldoPendiente()).isEqualByComparingTo("0.00");
         assertThat(finalResult.quickSale().imputaciones()).hasSize(2);
     }
+
+    @Test
+    void shouldValidateCustomerBelongsToCompanyEvenOnCashSale() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(2L);
+        when(activeShiftPort.requireOpenShift(2L, 2L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(205L, 2L, 2L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(12L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        12L, "METODOS_PAGO", "EFECTIVO", "Efectivo", true, Map.of()
+                )));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        saleService.processSale(new ProcessSaleUseCase.ProcessSaleCommand(
+                99L,
+                null,
+                1,
+                List.of(new ProcessSaleUseCase.SaleItemInput(
+                        null, "Varios F10", true, 1, BigDecimal.ONE, new BigDecimal("1000.00"), BigDecimal.ZERO
+                )),
+                List.of(new ProcessSaleUseCase.SalePaymentInput(12L, new BigDecimal("1000.00")))
+        ));
+
+        verify(customerCreditPort).validateCustomerBelongsToCompany(2L, 99L);
+    }
 }

@@ -12,6 +12,8 @@ public interface ProductRepositoryPort {
 
     boolean existsByElementoIdAndCompanyId(Long elementoId, Long companyId);
 
+    boolean existsByElementoIdAndCompanyIdNot(Long elementoId, Long companyId);
+
     SearchProductsQuery.PagedResult<Product> search(
             Long companyId,
             SearchProductsQuery.SearchFilter filter,

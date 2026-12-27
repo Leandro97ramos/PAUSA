@@ -2,6 +2,7 @@ package com.pausa.api.inventory.application.service;
 
 import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
+import com.pausa.api.contacts.domain.port.out.SupplierValidationPort;
 import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
@@ -43,6 +44,8 @@ class InventoryServiceTest {
     @Mock
     private ConfigLookupPort configLookupPort;
     @Mock
+    private SupplierValidationPort supplierValidationPort;
+    @Mock
     private CurrentUserPort currentUserPort;
 
     private InventoryService service;
@@ -55,6 +58,7 @@ class InventoryServiceTest {
                 priceHistoryRepository,
                 configValidationPort,
                 configLookupPort,
+                supplierValidationPort,
                 currentUserPort
         );
     }
@@ -112,8 +116,6 @@ class InventoryServiceTest {
 
         Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
         when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
-        when(elementRepository.existsByCodigoBarrasAndIdNot("7790001", 10L)).thenReturn(false);
-        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var updateCmd = new ManageProductUseCase.UpdateProductCommand(
@@ -191,8 +193,6 @@ class InventoryServiceTest {
 
         Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
         when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
-        when(elementRepository.existsByCodigoBarrasAndIdNot("7790001", 10L)).thenReturn(false);
-        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var updateCmd = new ManageProductUseCase.UpdateProductCommand(
@@ -225,8 +225,6 @@ class InventoryServiceTest {
 
         Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
         when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
-        when(elementRepository.existsByCodigoBarrasAndIdNot("7790001", 10L)).thenReturn(false);
-        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // 1000 * 1.234 = 1234 -> ARRIBA múltiplo 50 = 1250.00
@@ -245,6 +243,85 @@ class InventoryServiceTest {
 
         Product updated = service.update(100L, updateCmd);
         assertThat(updated.getPrecioLista1()).isEqualByComparingTo("1250.00");
+    }
+
+    @Test
+    void shouldReuseSharedElementAndSanitizePrivateBrandWhenOtherCompanyCreatesSameBarcode() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(2L);
+
+        Element existingElem = new Element(10L, "7791234567890", "Galletitas", null, 99L, 2L, 8L, null, Instant.now());
+        when(elementRepository.findByCodigoBarras("7791234567890")).thenReturn(Optional.of(existingElem));
+        when(productRepository.existsByElementoIdAndCompanyId(10L, 2L)).thenReturn(false);
+        when(configLookupPort.isOwnedByOtherCompany(99L, 2L)).thenReturn(true);
+        when(configLookupPort.isGlobalDetail(5L)).thenReturn(true);
+        when(configLookupPort.isOwnedByOtherCompany(2L, 2L)).thenReturn(false);
+        when(configLookupPort.isOwnedByOtherCompany(8L, 2L)).thenReturn(false);
+        when(elementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(productRepository.save(any())).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
+            return new Product(201L, p.element(), p.companyId(), p.proveedorId(), p.ivaConfigId(),
+                    p.precioCosto(), p.stockActual(), p.stockMinimo(), p.stockIdeal(), p.ubicacion(),
+                    p.visible(), p.version(), p.precioActualizadoAt(), p.ultimaVentaAt(), p.updatedAt(), p.listasPrecios());
+        });
+
+        var cmd = new ManageProductUseCase.CreateProductCommand(
+                new ManageProductUseCase.IdentityInput("7791234567890", "Galletitas", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("1500.00"), 11L, RoundingRule.none(),
+                        List.of(new ManageProductUseCase.PriceListInput(1, new BigDecimal("40.00"), null))
+                ),
+                new ManageProductUseCase.LogisticsInput(new BigDecimal("5.00"), BigDecimal.ONE, BigDecimal.TEN, "Góndola", 77L)
+        );
+
+        Product created = service.create(cmd);
+        assertThat(created.companyId()).isEqualTo(2L);
+        assertThat(created.element().id()).isEqualTo(10L);
+        assertThat(created.element().marcaConfigId()).isEqualTo(5L);
+        verify(supplierValidationPort).validateSupplierBelongsToCompany(77L, 2L);
+        verify(elementRepository).save(argThat(e -> e.id().equals(10L) && e.marcaConfigId().equals(5L)));
+    }
+
+    @Test
+    void shouldNotSaveSharedElementWhenOnlyProductDataChangesAndShouldRejectMasterIdentityChanges() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+
+        Product existing = sampleProduct(100L, 1L, new BigDecimal("1000.00"), new BigDecimal("10.00"));
+        when(productRepository.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(existing));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1) Solo cambia costo/stock/proveedor -> NO toca elementos
+        var priceOnlyCmd = new ManageProductUseCase.UpdateProductCommand(
+                1L,
+                new ManageProductUseCase.IdentityInput("7790001", "Coca 500ml", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("1300.00"), 11L, RoundingRule.none(),
+                        List.of(new ManageProductUseCase.PriceListInput(1, new BigDecimal("50.00"), null))
+                ),
+                new ManageProductUseCase.LogisticsInput(new BigDecimal("25.00"), BigDecimal.ONE, BigDecimal.TEN, "Heladera", 55L),
+                "CAMBIO_COSTO"
+        );
+        service.update(100L, priceOnlyCmd);
+        verify(elementRepository, never()).save(any());
+        verify(supplierValidationPort).validateSupplierBelongsToCompany(55L, 1L);
+
+        // 2) Cambia nombre sobre elemento compartido -> 409 INV_SHARED_ELEMENT_IMMUTABLE
+        when(productRepository.existsByElementoIdAndCompanyIdNot(10L, 1L)).thenReturn(true);
+        var identityChangeCmd = new ManageProductUseCase.UpdateProductCommand(
+                1L,
+                new ManageProductUseCase.IdentityInput("7790001", "Coca Renombrada", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("1300.00"), 11L, RoundingRule.none(),
+                        List.of(new ManageProductUseCase.PriceListInput(1, new BigDecimal("50.00"), null))
+                ),
+                null,
+                "RENOMBRE"
+        );
+        assertThatThrownBy(() -> service.update(100L, identityChangeCmd))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("compartidos con otra sucursal");
+        verify(elementRepository, never()).save(any());
     }
 
     private Product sampleProduct(Long id, Long version, BigDecimal costo, BigDecimal stockActual) {

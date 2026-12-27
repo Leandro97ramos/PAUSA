@@ -7,6 +7,8 @@ import java.math.BigDecimal;
  */
 public interface CustomerCreditPort {
 
+    void validateCustomerBelongsToCompany(Long companyId, Long clienteId);
+
     void validateAndRegisterCharge(
             Long companyId,
             Long clienteId,
