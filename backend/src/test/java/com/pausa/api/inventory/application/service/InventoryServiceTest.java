@@ -6,10 +6,12 @@ import com.pausa.api.contacts.domain.port.out.SupplierValidationPort;
 import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
+import com.pausa.api.inventory.domain.port.in.RestockProductsUseCase;
 import com.pausa.api.inventory.domain.port.out.ElementRepositoryPort;
 import com.pausa.api.inventory.domain.port.out.PriceHistoryRepositoryPort;
 import com.pausa.api.inventory.domain.port.out.ProductRepositoryPort;
 import com.pausa.api.shared.domain.exception.ConflictException;
+import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.port.out.CurrentUserPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -322,6 +324,184 @@ class InventoryServiceTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("compartidos con otra sucursal");
         verify(elementRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRestockMultipleItemsAtomicallyAndRecalculatePricesOnlyWhenCostChanges() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(7L);
+
+        Product p1 = sampleProduct(101L, 1L, new BigDecimal("1000.00"), new BigDecimal("5.00"));
+        Product p2 = sampleProduct(102L, 2L, new BigDecimal("500.00"), new BigDecimal("10.00"));
+        Product p1AfterAtomicStock = new Product(
+                p1.id(), p1.element(), p1.companyId(), p1.proveedorId(), p1.ivaConfigId(),
+                p1.precioCosto(), new BigDecimal("17.0000"), p1.stockMinimo(), p1.stockIdeal(),
+                p1.ubicacion(), p1.visible(), 2L, p1.precioActualizadoAt(), p1.ultimaVentaAt(),
+                p1.updatedAt(), p1.listasPrecios()
+        );
+
+        when(productRepository.findByIdAndCompanyId(101L, 1L))
+                .thenReturn(Optional.of(p1))
+                .thenReturn(Optional.of(p1AfterAtomicStock));
+        when(productRepository.findByIdAndCompanyId(102L, 1L)).thenReturn(Optional.of(p2));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var command = new RestockProductsUseCase.RestockCommand(
+                55L,
+                "Remito #1234",
+                List.of(
+                        // P1: cambia costo de 1000 -> 1200 con actualizarPrecios = true (margen 50% -> Lista 1 = 1800)
+                        new RestockProductsUseCase.RestockItemInput(
+                                101L, new BigDecimal("12"), new BigDecimal("1200.00"), true),
+                        // P2: mismo costo (500.00) -> NO guarda producto ni inserta en historico_precios
+                        new RestockProductsUseCase.RestockItemInput(
+                                102L, new BigDecimal("6"), new BigDecimal("500.00"), true)
+                )
+        );
+
+        var result = service.restock(command);
+
+        assertThat(result.productosActualizados()).isEqualTo(2);
+        assertThat(result.totalUnidadesIngresadas()).isEqualByComparingTo("18.0000");
+        // 12 * 1200 + 6 * 500 = 14400 + 3000 = 17400
+        assertThat(result.montoTotalEstimado()).isEqualByComparingTo("17400.0000");
+
+        verify(supplierValidationPort).validateSupplierBelongsToCompany(55L, 1L);
+        verify(productRepository).addStockAtomically(eq(101L), eq(1L), argThat(q -> q.compareTo(new BigDecimal("12")) == 0), any());
+        verify(productRepository).addStockAtomically(eq(102L), eq(1L), argThat(q -> q.compareTo(new BigDecimal("6")) == 0), any());
+
+        ArgumentCaptor<Product> savedCaptor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository, times(1)).save(savedCaptor.capture());
+        Product savedP1 = savedCaptor.getValue();
+        assertThat(savedP1.id()).isEqualTo(101L);
+        assertThat(savedP1.precioCosto()).isEqualByComparingTo("1200.00");
+        assertThat(savedP1.stockActual()).isEqualByComparingTo("17.00");
+        assertThat(savedP1.getPrecioLista1()).isEqualByComparingTo("1800.00");
+
+        ArgumentCaptor<PriceHistoryEntry> historyCaptor = ArgumentCaptor.forClass(PriceHistoryEntry.class);
+        verify(priceHistoryRepository, times(1)).save(historyCaptor.capture());
+        PriceHistoryEntry hist = historyCaptor.getValue();
+        assertThat(hist.productoId()).isEqualTo(101L);
+        assertThat(hist.userId()).isEqualTo(7L);
+        assertThat(hist.precioCostoAnterior()).isEqualByComparingTo("1000.00");
+        assertThat(hist.precioCostoNuevo()).isEqualByComparingTo("1200.00");
+        assertThat(hist.precioLista1Anterior()).isEqualByComparingTo("1500.00");
+        assertThat(hist.precioLista1Nuevo()).isEqualByComparingTo("1800.00");
+        assertThat(hist.motivo()).isEqualTo("Remito #1234");
+    }
+
+    @Test
+    void shouldRejectRestockForForeignProductOrForeignSupplierWith404() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(2L);
+
+        // Caso 1: proveedor de otro kiosco -> 404
+        doThrow(new ResourceNotFoundException("FIA_SUPPLIER_NOT_FOUND", "Proveedor no encontrado: 99"))
+                .when(supplierValidationPort).validateSupplierBelongsToCompany(99L, 2L);
+
+        var foreignSupplierCmd = new RestockProductsUseCase.RestockCommand(
+                99L,
+                "Remito K2",
+                List.of(new RestockProductsUseCase.RestockItemInput(101L, BigDecimal.ONE, null, true))
+        );
+
+        assertThatThrownBy(() -> service.restock(foreignSupplierCmd))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Proveedor no encontrado");
+        verify(productRepository, never()).addStockAtomically(any(), any(), any(), any());
+
+        // Caso 2: producto de otro kiosco -> 404
+        when(productRepository.findByIdAndCompanyId(101L, 2L)).thenReturn(Optional.empty());
+        var foreignProductCmd = new RestockProductsUseCase.RestockCommand(
+                null,
+                "Remito K2",
+                List.of(new RestockProductsUseCase.RestockItemInput(101L, BigDecimal.TEN, null, true))
+        );
+
+        assertThatThrownBy(() -> service.restock(foreignProductCmd))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Producto no encontrado");
+        verify(productRepository, never()).addStockAtomically(any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldReactivateHiddenProductAndRejectForeignCompanyWith404() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        Product hidden = new Product(
+                50L,
+                new Element(10L, "INT-1-000001", "Pan Casero", null, 5L, 2L, 8L, null, Instant.now()),
+                1L, null, 11L,
+                new BigDecimal("500.00"), new BigDecimal("5.00"), BigDecimal.ONE, BigDecimal.TEN,
+                "Mostrador", false, 1L, Instant.now(), null, Instant.now(),
+                List.of(new ProductPrice(1L, 50L, 1, new BigDecimal("40.00"), new BigDecimal("700.00")))
+        );
+        when(productRepository.findByIdAndCompanyId(50L, 1L)).thenReturn(Optional.of(hidden));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Product reactivated = service.reactivate(50L);
+        assertThat(reactivated.visible()).isTrue();
+        verify(productRepository).save(argThat(p -> p.id().equals(50L) && p.visible()));
+
+        // Idempotente si ya está visible = true
+        when(productRepository.findByIdAndCompanyId(50L, 1L)).thenReturn(Optional.of(reactivated));
+        Product alreadyActive = service.reactivate(50L);
+        assertThat(alreadyActive.visible()).isTrue();
+        verify(productRepository, times(1)).save(any());
+
+        // Otro kiosco no puede reactivar producto ajeno (404)
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(productRepository.findByIdAndCompanyId(50L, 2L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.reactivate(50L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void shouldGenerateIndependentSequentialInternalBarcodesPerCompany() {
+        when(elementRepository.save(any())).thenAnswer(inv -> {
+            Element e = inv.getArgument(0);
+            return new Element(100L, e.codigoBarras(), e.nombre(), e.descripcion(),
+                    e.marcaConfigId(), e.categoriaConfigId(), e.unidadConfigId(), e.imagenUrl(), e.createdAt());
+        });
+        when(productRepository.save(any())).thenAnswer(inv -> {
+            Product p = inv.getArgument(0);
+            return new Product(200L, p.element(), p.companyId(), p.proveedorId(), p.ivaConfigId(),
+                    p.precioCosto(), p.stockActual(), p.stockMinimo(), p.stockIdeal(), p.ubicacion(),
+                    p.visible(), p.version(), p.precioActualizadoAt(), p.ultimaVentaAt(), p.updatedAt(), p.listasPrecios());
+        });
+
+        var cmdWithoutBarcode = new ManageProductUseCase.CreateProductCommand(
+                new ManageProductUseCase.IdentityInput("   ", "Artículo Suelto", null, 5L, 2L, 8L, null),
+                new ManageProductUseCase.FinanceInput(
+                        new BigDecimal("100.00"), 11L, RoundingRule.none(),
+                        List.of(new ManageProductUseCase.PriceListInput(1, new BigDecimal("50.00"), null))
+                ),
+                new ManageProductUseCase.LogisticsInput(BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, "Mostrador", null)
+        );
+
+        // Kiosco 1 -> INT-1-000001
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(elementRepository.findCodigoBarrasByPrefix("INT-1-")).thenReturn(List.of());
+        when(elementRepository.existsByCodigoBarras("INT-1-000001")).thenReturn(false);
+        when(elementRepository.findByCodigoBarras("INT-1-000001")).thenReturn(Optional.empty());
+        Product k1First = service.create(cmdWithoutBarcode);
+        assertThat(k1First.element().codigoBarras()).isEqualTo("INT-1-000001");
+
+        // Kiosco 1 segundo -> INT-1-000002
+        when(elementRepository.findCodigoBarrasByPrefix("INT-1-")).thenReturn(List.of("INT-1-000001"));
+        when(elementRepository.existsByCodigoBarras("INT-1-000002")).thenReturn(false);
+        when(elementRepository.findByCodigoBarras("INT-1-000002")).thenReturn(Optional.empty());
+        Product k1Second = service.create(cmdWithoutBarcode);
+        assertThat(k1Second.element().codigoBarras()).isEqualTo("INT-1-000002");
+
+        // Kiosco 2 primero -> INT-2-000001 (independiente de Kiosco 1)
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(2L);
+        when(elementRepository.findCodigoBarrasByPrefix("INT-2-")).thenReturn(List.of());
+        when(elementRepository.existsByCodigoBarras("INT-2-000001")).thenReturn(false);
+        when(elementRepository.findByCodigoBarras("INT-2-000001")).thenReturn(Optional.empty());
+        Product k2First = service.create(cmdWithoutBarcode);
+        assertThat(k2First.element().codigoBarras()).isEqualTo("INT-2-000001");
     }
 
     private Product sampleProduct(Long id, Long version, BigDecimal costo, BigDecimal stockActual) {

@@ -7,6 +7,8 @@ import type {
   PagedProductsResponse,
   PriceHistoryItem,
   ProductItem,
+  RestockProductsPayload,
+  RestockProductsResponse,
   UpdateProductPayload,
 } from '../types/inventory.types';
 
@@ -46,6 +48,9 @@ export const inventoryService = {
   deactivateProduct: (id: number) =>
     apiPatch<ProductItem>(`/api/v1/products/${id}/deactivate`),
 
+  reactivateProduct: (id: number) =>
+    apiPatch<ProductItem>(`/api/v1/products/${id}/reactivate`),
+
   bulkPriceUpdate: (payload: BulkPriceUpdatePayload) =>
     apiPost<BulkPriceUpdateResult>('/api/v1/products/precios/masivo', payload),
 
@@ -54,4 +59,7 @@ export const inventoryService = {
     formData.append('file', file);
     return apiPostFormData<CsvImportResponse>('/api/v1/products/importar-csv', formData);
   },
+
+  restockProducts: (payload: RestockProductsPayload) =>
+    apiPost<RestockProductsResponse>('/api/v1/products/ingreso-stock', payload),
 };

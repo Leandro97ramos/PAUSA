@@ -5,10 +5,13 @@ import com.pausa.api.inventory.domain.port.in.SearchProductsQuery;
 import com.pausa.api.inventory.domain.port.out.ElementRepositoryPort;
 import com.pausa.api.inventory.domain.port.out.PriceHistoryRepositoryPort;
 import com.pausa.api.inventory.domain.port.out.ProductRepositoryPort;
+import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -42,8 +45,18 @@ public class InventoryPersistenceAdapter implements
     }
 
     @Override
+    public boolean existsByCodigoBarras(String codigoBarras) {
+        return elementRepository.existsByCodigoBarras(codigoBarras);
+    }
+
+    @Override
     public boolean existsByCodigoBarrasAndIdNot(String codigoBarras, Long excludeId) {
         return elementRepository.existsByCodigoBarrasAndIdNot(codigoBarras, excludeId);
+    }
+
+    @Override
+    public List<String> findCodigoBarrasByPrefix(String prefix) {
+        return elementRepository.findCodigoBarrasByPrefix(prefix);
     }
 
     @Override
@@ -76,6 +89,17 @@ public class InventoryPersistenceAdapter implements
     @Override
     public boolean existsByElementoIdAndCompanyIdNot(Long elementoId, Long companyId) {
         return productRepository.existsByElementoIdAndCompanyIdNot(elementoId, companyId);
+    }
+
+    @Override
+    public void addStockAtomically(Long productId, Long companyId, BigDecimal cantidad, Instant now) {
+        int updated = productRepository.restoreStockAtomically(productId, companyId, cantidad, now);
+        if (updated == 0) {
+            throw new ResourceNotFoundException(
+                    "INV_PRODUCT_NOT_FOUND",
+                    "Producto no encontrado: " + productId
+            );
+        }
     }
 
     @Override

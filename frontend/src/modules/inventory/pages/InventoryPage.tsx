@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
+  ClipboardList,
   Package,
+  PackagePlus,
   Pencil,
   Percent,
   Plus,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -16,8 +20,10 @@ import { ImportCsvModal } from '../components/ImportCsvModal';
 import { InventoryFilterBar } from '../components/InventoryFilterBar';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { StockAlerts } from '../components/StockAlerts';
-import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
-import type { ProductItem } from '../types/inventory.types';
+import { StockRestockModal, type RestockInitialItem } from '../components/StockRestockModal';
+import { SupplierOrderModal } from '../components/SupplierOrderModal';
+import { useInventoryList, useDeactivateProduct, useReactivateProduct } from '../hooks/useInventory';
+import type { ProductItem, RestockProductsResponse } from '../types/inventory.types';
 import {
   countActiveAdvancedFilters,
   DEFAULT_ADVANCED_FILTERS,
@@ -47,6 +53,13 @@ export function InventoryPage() {
   const [drawerProduct, setDrawerProduct] = useState<ProductItem | null | undefined>(undefined);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showImportCsvModal, setShowImportCsvModal] = useState(false);
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [restockModalState, setRestockModalState] = useState<{
+    open: boolean;
+    proveedorId: number | null;
+    items: RestockInitialItem[];
+  }>({ open: false, proveedorId: null, items: [] });
+  const [restockBanner, setRestockBanner] = useState<RestockProductsResponse | null>(null);
 
   // Debounce corto para evitar saturar el backend mientras se escribe
   useEffect(() => {
@@ -88,6 +101,7 @@ export function InventoryPage() {
     }
   );
   const deactivateProduct = useDeactivateProduct();
+  const reactivateProduct = useReactivateProduct();
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const totalBackendElements = data?.totalElements ?? items.length;
@@ -119,6 +133,11 @@ export function InventoryPage() {
   const cantidadSinStock = useMemo(
     () => baseFilteredItems.filter(isOutOfStock).length,
     [baseFilteredItems]
+  );
+  const cantidadParaPedir = useMemo(
+    () =>
+      items.filter((item) => item.visible && (isOutOfStock(item) || isCriticalStock(item))).length,
+    [items]
   );
 
   const filteredItems = useMemo(() => {
@@ -200,6 +219,29 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowOrderModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            <ClipboardList className="h-4 w-4" />
+            Armar Pedido
+            {cantidadParaPedir > 0 && (
+              <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                {cantidadParaPedir}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setRestockModalState({ open: true, proveedorId: null, items: [] })
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            <PackagePlus className="h-4 w-4" />
+            + Ingreso de Mercadería
+          </button>
+          <button
+            type="button"
             onClick={() => setShowImportCsvModal(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
@@ -225,6 +267,26 @@ export function InventoryPage() {
           </button>
         </div>
       </header>
+
+      {restockBanner && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              Ingreso registrado: <strong>{restockBanner.productos_actualizados}</strong> producto(s),{' '}
+              <strong>{restockBanner.total_unidades_ingresadas}</strong> unidades por un total estimado de{' '}
+              <strong>{formatCurrencyARS(restockBanner.monto_total_estimado)}</strong>.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRestockBanner(null)}
+            className="text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            Ocultar
+          </button>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -403,28 +465,45 @@ export function InventoryPage() {
                           <Pencil className="h-3.5 w-3.5 text-slate-600" />
                           Editar
                         </button>
-                        <button
-                          type="button"
-                          disabled={!item.visible || deactivateProduct.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `¿Querés eliminar (dar de baja lógica) el producto "${item.nombre}"? No se borrarán sus ventas históricas.`
-                              )
-                            ) {
-                              deactivateProduct.mutate(item.id);
-                            }
-                          }}
-                          title={
-                            item.visible
-                              ? 'Eliminar (baja lógica, visible = false)'
-                              : 'Producto eliminado (oculto)'
-                          }
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                          Eliminar
-                        </button>
+                        {item.visible ? (
+                          <button
+                            type="button"
+                            disabled={deactivateProduct.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Querés eliminar (dar de baja lógica) el producto "${item.nombre}"? No se borrarán sus ventas históricas.`
+                                )
+                              ) {
+                                deactivateProduct.mutate(item.id);
+                              }
+                            }}
+                            title="Eliminar (baja lógica, visible = false)"
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                            Eliminar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={reactivateProduct.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Querés reactivar el producto "${item.nombre}" para que vuelva a estar visible?`
+                                )
+                              ) {
+                                reactivateProduct.mutate(item.id);
+                              }
+                            }}
+                            title="Reactivar producto (visible = true)"
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 text-emerald-600" />
+                            Reactivar
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -452,6 +531,25 @@ export function InventoryPage() {
 
       {showImportCsvModal && (
         <ImportCsvModal onClose={() => setShowImportCsvModal(false)} />
+      )}
+
+      {showOrderModal && (
+        <SupplierOrderModal
+          suppliers={suppliers}
+          onClose={() => setShowOrderModal(false)}
+        />
+      )}
+
+      {restockModalState.open && (
+        <StockRestockModal
+          suppliers={suppliers}
+          initialProveedorId={restockModalState.proveedorId}
+          initialItems={restockModalState.items}
+          onClose={() =>
+            setRestockModalState({ open: false, proveedorId: null, items: [] })
+          }
+          onSuccess={(summary) => setRestockBanner(summary)}
+        />
       )}
     </div>
   );

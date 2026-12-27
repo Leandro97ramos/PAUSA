@@ -260,7 +260,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       });
 
     const identidad = {
-      codigo_barras: codigoBarras.trim(),
+      codigo_barras: codigoBarras.trim() || undefined,
       nombre: nombre.trim(),
       descripcion: descripcion.trim() || undefined,
       marca_config_id: marcaId,
@@ -427,15 +427,20 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Código de Barras (EAN) *
+                      Código de Barras (EAN){isEditing ? '' : ' (opcional)'}
                     </label>
                     <input
                       type="text"
-                      required
                       value={codigoBarras}
                       onChange={(e) => setCodigoBarras(e.target.value)}
+                      placeholder={isEditing ? undefined : 'Ej: 7790895000997 o vacío'}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                     />
+                    {!isEditing && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Opcional: si lo dejás vacío se genera un código interno automático para este kiosco.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Nombre *</label>

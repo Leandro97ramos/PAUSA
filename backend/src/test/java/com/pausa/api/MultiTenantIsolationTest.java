@@ -762,6 +762,98 @@ class MultiTenantIsolationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(k2Token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.visible").value(true));
+
+        // Ingreso rápido de mercadería (reposición de stock): K2 no puede usar producto ni proveedor de K1 (404)
+        mockMvc.perform(post("/api/v1/products/ingreso-stock")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "proveedorId": %d,
+                                  "observacion": "Remito K2 ajeno",
+                                  "items": [{"productoId": %d, "cantidadRecibida": 5}]
+                                }
+                                """.formatted(k1SupplierId, k2ProdId)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/products/ingreso-stock")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "observacion": "Producto ajeno",
+                                  "items": [{"productoId": %d, "cantidadRecibida": 5}]
+                                }
+                                """.formatted(k1ProductIdForSales)))
+                .andExpect(status().isNotFound());
+
+        // K2 ingresa 10 unidades en su propio producto con nuevo costo 1800 (margen 50% -> Lista 1 = 2700)
+        mockMvc.perform(post("/api/v1/products/ingreso-stock")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "observacion": "Remito #500",
+                                  "items": [{
+                                    "productoId": %d,
+                                    "cantidadRecibida": 10,
+                                    "nuevoPrecioCosto": 1800.00,
+                                    "actualizarPrecios": true
+                                  }]
+                                }
+                                """.formatted(k2ProdId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productos_actualizados").value(1))
+                .andExpect(jsonPath("$.total_unidades_ingresadas").value(10.0))
+                .andExpect(jsonPath("$.monto_total_estimado").value(18000.0));
+
+        // Verificar nuevo stock (5 + 10 = 15), nuevo costo (1800) y nueva Lista 1 (2700) en K2
+        mockMvc.perform(get("/api/v1/products/" + k2ProdId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock_actual").value(15.0))
+                .andExpect(jsonPath("$.precio_costo").value(1800.0))
+                .andExpect(jsonPath("$.precio_lista_1").value(2700.0));
+
+        // Reactivación: K2 no puede reactivar producto oculto de K1 (404); K1 sí puede reactivarlo (200)
+        mockMvc.perform(patch("/api/v1/products/" + k1ProdId + "/reactivate")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/api/v1/products/" + k1ProdId + "/reactivate")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k1Token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visible").value(true));
+
+        // Alta de artículos genéricos sin código de barras: correlativo independiente por kiosco
+        MvcResult k1Gen1 = mockMvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k1Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("", "Pan Casero K1", marcaCocaId, "300.00", "5.00", null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo_barras").value("INT-1-000001"))
+                .andReturn();
+
+        MvcResult k1Gen2 = mockMvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k1Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("", "Factura Suelta K1", marcaCocaId, "250.00", "12.00", null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo_barras").value("INT-1-000002"))
+                .andReturn();
+
+        MvcResult k2Gen1 = mockMvc.perform(post("/api/v1/products")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(k2Token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("", "Pan Casero K2", marcaCocaId, "350.00", "8.00", null)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo_barras").value("INT-" + k2CompanyId + "-000001"))
+                .andReturn();
+
+        assertThat(readJson(k1Gen1).get("elemento_id").asLong())
+                .isNotEqualTo(readJson(k2Gen1).get("elemento_id").asLong());
+        assertThat(readJson(k1Gen2).get("elemento_id").asLong())
+                .isNotEqualTo(readJson(k1Gen1).get("elemento_id").asLong());
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {

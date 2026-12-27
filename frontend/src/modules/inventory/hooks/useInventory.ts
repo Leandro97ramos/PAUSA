@@ -3,6 +3,7 @@ import { inventoryService } from '../services/inventoryService';
 import type {
   BulkPriceUpdatePayload,
   CreateProductPayload,
+  RestockProductsPayload,
   RoundingDirection,
   RoundingUnit,
   UpdateProductPayload,
@@ -65,6 +66,18 @@ export function useDeactivateProduct() {
     mutationFn: (id: number) => inventoryService.deactivateProduct(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+}
+
+export function useReactivateProduct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => inventoryService.reactivateProduct(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
   });
 }
@@ -87,6 +100,17 @@ export function useImportProductsCsv() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       queryClient.invalidateQueries({ queryKey: ['config', 'catalogue'] });
+    },
+  });
+}
+
+export function useRestockProducts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RestockProductsPayload) => inventoryService.restockProducts(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
   });
 }

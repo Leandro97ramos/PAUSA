@@ -8,6 +8,7 @@ import com.pausa.api.inventory.domain.model.*;
 import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.GetPriceHistoryQuery;
 import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
+import com.pausa.api.inventory.domain.port.in.RestockProductsUseCase;
 import com.pausa.api.inventory.domain.port.in.SearchProductsQuery;
 import com.pausa.api.inventory.domain.port.out.ElementRepositoryPort;
 import com.pausa.api.inventory.domain.port.out.PriceHistoryRepositoryPort;
@@ -31,6 +32,7 @@ public class InventoryService implements
         ManageProductUseCase,
         SearchProductsQuery,
         BulkPriceUpdateUseCase,
+        RestockProductsUseCase,
         GetPriceHistoryQuery {
 
     private static final String HEADER_MARCAS = "MARCAS";
@@ -78,7 +80,10 @@ public class InventoryService implements
             supplierValidationPort.validateSupplierBelongsToCompany(logistics.proveedorId(), companyId);
         }
 
-        String barcode = command.identidad().codigoBarras().trim();
+        String rawBarcode = command.identidad().codigoBarras();
+        String barcode = (rawBarcode == null || rawBarcode.isBlank())
+                ? generateUniqueInternalBarcode(companyId)
+                : rawBarcode.trim();
         Element element = elementRepository.findByCodigoBarras(barcode)
                 .map(existingElement -> {
                     // RN-INV-02: No duplicar (elemento_id, company_id)
@@ -181,7 +186,10 @@ public class InventoryService implements
             supplierValidationPort.validateSupplierBelongsToCompany(logistics.proveedorId(), companyId);
         }
 
-        String newBarcode = command.identidad().codigoBarras().trim();
+        String rawBarcode = command.identidad().codigoBarras();
+        String newBarcode = (rawBarcode == null || rawBarcode.isBlank())
+                ? existing.element().codigoBarras()
+                : rawBarcode.trim();
         String newNombre = command.identidad().nombre().trim();
         boolean identityChanged = !java.util.Objects.equals(existing.element().codigoBarras(), newBarcode)
                 || !java.util.Objects.equals(existing.element().nombre(), newNombre)
@@ -326,6 +334,74 @@ public class InventoryService implements
     }
 
     @Override
+    @Transactional
+    public Product reactivate(Long productId) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Product existing = productRepository.findByIdAndCompanyId(productId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "INV_PRODUCT_NOT_FOUND",
+                        "Producto no encontrado: " + productId
+                ));
+
+        if (existing.visible()) {
+            return existing;
+        }
+
+        Product reactivated = new Product(
+                existing.id(),
+                existing.element(),
+                existing.companyId(),
+                existing.proveedorId(),
+                existing.ivaConfigId(),
+                existing.precioCosto(),
+                existing.stockActual(),
+                existing.stockMinimo(),
+                existing.stockIdeal(),
+                existing.ubicacion(),
+                true,
+                existing.version(),
+                existing.precioActualizadoAt(),
+                existing.ultimaVentaAt(),
+                Instant.now(),
+                existing.listasPrecios()
+        );
+        return productRepository.save(reactivated);
+    }
+
+    private String generateUniqueInternalBarcode(Long companyId) {
+        String prefix = "INT-" + companyId + "-";
+        long maxSeq = 0L;
+        List<String> existingCodes = elementRepository.findCodigoBarrasByPrefix(prefix);
+        if (existingCodes != null) {
+            for (String code : existingCodes) {
+                if (code != null && code.startsWith(prefix)) {
+                    String suffix = code.substring(prefix.length());
+                    try {
+                        long seq = Long.parseLong(suffix);
+                        if (seq > maxSeq) {
+                            maxSeq = seq;
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Ignorar códigos con sufijo no numérico que compartan el mismo prefijo
+                    }
+                }
+            }
+        }
+
+        long nextSeq = maxSeq + 1L;
+        String candidate = formatInternalBarcode(prefix, nextSeq);
+        while (elementRepository.existsByCodigoBarras(candidate)) {
+            nextSeq++;
+            candidate = formatInternalBarcode(prefix, nextSeq);
+        }
+        return candidate;
+    }
+
+    private static String formatInternalBarcode(String prefix, long sequence) {
+        return prefix + String.format("%06d", sequence);
+    }
+
+    @Override
     public PagedResult<Product> search(SearchFilter filter, int page, int size) {
         Long companyId = currentUserPort.getCurrentCompanyId();
         return productRepository.search(companyId, filter, Math.max(page, 0), Math.min(Math.max(size, 1), 100));
@@ -415,6 +491,137 @@ public class InventoryService implements
         }
 
         return new BulkPriceUpdateResult(updatedCount);
+    }
+
+    @Override
+    @Transactional
+    public RestockResult restock(RestockCommand command) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        Long userId = currentUserPort.getCurrentUserId();
+
+        if (command == null || command.items() == null || command.items().isEmpty()) {
+            throw new InventoryValidationException(
+                    "INV_RESTOCK_EMPTY",
+                    "Debe incluir al menos un producto para ingresar mercadería"
+            );
+        }
+
+        if (command.proveedorId() != null) {
+            supplierValidationPort.validateSupplierBelongsToCompany(command.proveedorId(), companyId);
+        }
+
+        Instant now = Instant.now();
+        String rawMotivo = (command.motivo() != null && !command.motivo().isBlank())
+                ? command.motivo().trim()
+                : "INGRESO_MERCADERIA";
+        String motivo = rawMotivo.length() > 100 ? rawMotivo.substring(0, 100) : rawMotivo;
+
+        Set<Long> updatedProductIds = new HashSet<>();
+        BigDecimal totalUnidades = BigDecimal.ZERO.setScale(4, java.math.RoundingMode.HALF_UP);
+        BigDecimal montoTotal = BigDecimal.ZERO.setScale(4, java.math.RoundingMode.HALF_UP);
+
+        for (RestockItemInput item : command.items()) {
+            if (item.productoId() == null) {
+                throw new InventoryValidationException("INV_RESTOCK_PRODUCT_REQUIRED", "El productoId es obligatorio");
+            }
+            if (item.cantidadRecibida() == null || item.cantidadRecibida().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new InventoryValidationException(
+                        "INV_RESTOCK_INVALID_QTY",
+                        "La cantidad recibida debe ser mayor a cero"
+                );
+            }
+            if (item.nuevoPrecioCosto() != null && item.nuevoPrecioCosto().compareTo(BigDecimal.ZERO) < 0) {
+                throw new InventoryValidationException(
+                        "INV_RESTOCK_INVALID_COST",
+                        "El nuevo precio de costo no puede ser negativo"
+                );
+            }
+
+            Product existing = productRepository.findByIdAndCompanyId(item.productoId(), companyId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "INV_PRODUCT_NOT_FOUND",
+                            "Producto no encontrado: " + item.productoId()
+                    ));
+
+            if (!existing.visible()) {
+                throw new InventoryValidationException(
+                        "INV_PRODUCT_INACTIVE",
+                        "El producto '" + existing.element().nombre() + "' se encuentra desactivado"
+                );
+            }
+
+            BigDecimal cantidad = item.cantidadRecibida().setScale(4, java.math.RoundingMode.HALF_UP);
+            productRepository.addStockAtomically(existing.id(), companyId, cantidad, now);
+
+            BigDecimal previousCost = existing.precioCosto() != null ? existing.precioCosto() : BigDecimal.ZERO;
+            BigDecimal appliedCost = previousCost;
+
+            if (item.nuevoPrecioCosto() != null && item.nuevoPrecioCosto().compareTo(previousCost) != 0) {
+                BigDecimal newCost = item.nuevoPrecioCosto().setScale(4, java.math.RoundingMode.HALF_UP);
+                appliedCost = newCost;
+
+                // Recargar la entidad luego del UPDATE atómico para preservar stock_actual y @Version actualizados
+                Product current = productRepository.findByIdAndCompanyId(existing.id(), companyId)
+                        .orElse(existing);
+                BigDecimal previousLista1 = current.getPrecioLista1();
+
+                List<ProductPrice> nextPriceLists = item.actualizarPrecios()
+                        ? current.listasPrecios().stream()
+                                .map(list -> new ProductPrice(
+                                        list.id(),
+                                        current.id(),
+                                        list.nroLista(),
+                                        list.margenUtilidad(),
+                                        PricingCalculator.calculateFinalPrice(
+                                                newCost,
+                                                list.margenUtilidad(),
+                                                RoundingRule.none()
+                                        )
+                                ))
+                                .toList()
+                        : current.listasPrecios();
+
+                Product toUpdate = new Product(
+                        current.id(),
+                        current.element(),
+                        current.companyId(),
+                        current.proveedorId(),
+                        current.ivaConfigId(),
+                        newCost,
+                        current.stockActual(),
+                        current.stockMinimo(),
+                        current.stockIdeal(),
+                        current.ubicacion(),
+                        current.visible(),
+                        current.version(),
+                        now,
+                        current.ultimaVentaAt(),
+                        now,
+                        nextPriceLists
+                );
+
+                Product saved = productRepository.save(toUpdate);
+                BigDecimal newLista1 = saved.getPrecioLista1();
+
+                priceHistoryRepository.save(new PriceHistoryEntry(
+                        null,
+                        saved.id(),
+                        userId,
+                        previousCost,
+                        newCost,
+                        previousLista1,
+                        newLista1,
+                        motivo,
+                        now
+                ));
+            }
+
+            updatedProductIds.add(existing.id());
+            totalUnidades = totalUnidades.add(cantidad).setScale(4, java.math.RoundingMode.HALF_UP);
+            montoTotal = montoTotal.add(cantidad.multiply(appliedCost)).setScale(4, java.math.RoundingMode.HALF_UP);
+        }
+
+        return new RestockResult(updatedProductIds.size(), totalUnidades, montoTotal);
     }
 
     @Override
