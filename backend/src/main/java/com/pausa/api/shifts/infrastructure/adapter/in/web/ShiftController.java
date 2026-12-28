@@ -1,5 +1,7 @@
 package com.pausa.api.shifts.infrastructure.adapter.in.web;
 
+import com.pausa.api.shifts.domain.exception.ShiftValidationException;
+import com.pausa.api.shifts.domain.port.in.ManageBusinessDayUseCase;
 import com.pausa.api.shifts.domain.port.in.ManageShiftUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -10,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -18,9 +24,52 @@ import java.util.Map;
 public class ShiftController {
 
     private final ManageShiftUseCase manageShiftUseCase;
+    private final ManageBusinessDayUseCase manageBusinessDayUseCase;
 
-    public ShiftController(ManageShiftUseCase manageShiftUseCase) {
+    public ShiftController(
+            ManageShiftUseCase manageShiftUseCase,
+            ManageBusinessDayUseCase manageBusinessDayUseCase
+    ) {
         this.manageShiftUseCase = manageShiftUseCase;
+        this.manageBusinessDayUseCase = manageBusinessDayUseCase;
+    }
+
+    public record HandoverRequest(
+            @DecimalMin("0.00") BigDecimal saldo_final_real,
+            Map<String, Integer> detalle_billetes,
+            String observaciones_cierre,
+            @NotNull Long tipo_turno_config_id,
+            @NotNull Long empleado_entrante_id,
+            String pin_rapido,
+            Boolean migrar_caja,
+            @DecimalMin("0.00") BigDecimal saldo_inicial_entrante
+    ) {
+    }
+
+    public record HandoverResponse(
+            Long turno_saliente_id,
+            BigDecimal saldo_final_teorico_saliente,
+            BigDecimal saldo_final_real_saliente,
+            BigDecimal diferencia_saliente,
+            String estado_caja_saliente,
+            CurrentShiftResponse turno_entrante,
+            List<String> advertencias,
+            long pendientes_articulos_rapidos,
+            long pendientes_retiros_sync
+    ) {
+        static HandoverResponse from(ManageBusinessDayUseCase.HandoverResult r) {
+            return new HandoverResponse(
+                    r.turnoSaliente().id(),
+                    r.cajaSaliente().saldoFinalTeorico(),
+                    r.cajaSaliente().saldoFinalReal(),
+                    r.cajaSaliente().diferencia(),
+                    r.cajaSaliente().estado(),
+                    CurrentShiftResponse.fromActive(r.turnoEntrante()),
+                    r.advertencias(),
+                    r.pendientesArticulosRapidos(),
+                    r.pendientesRetirosSync()
+            );
+        }
     }
 
     public record OpenShiftRequest(
@@ -40,8 +89,13 @@ public class ShiftController {
     public record CurrentShiftResponse(
             boolean activo,
             Long turno_id,
+            Long jornada_id,
+            Long turno_anterior_id,
+            BigDecimal saldo_heredado,
             String estado,
             Long user_id,
+            Long empleado_id,
+            String empleado_nombre,
             String usuario,
             Long tipo_turno_config_id,
             String tipo_turno,
@@ -55,8 +109,13 @@ public class ShiftController {
             return new CurrentShiftResponse(
                     true,
                     v.shift().id(),
+                    v.shift().jornadaId(),
+                    v.shift().turnoAnteriorId(),
+                    v.shift().saldoHeredado(),
                     v.shift().estado().name(),
                     v.shift().userId(),
+                    v.shift().empleadoId(),
+                    v.usuarioNombre(),
                     v.usuarioNombre(),
                     v.shift().tipoTurnoConfigId(),
                     v.tipoTurnoNombre(),
@@ -70,7 +129,7 @@ public class ShiftController {
 
         static CurrentShiftResponse none() {
             return new CurrentShiftResponse(
-                    false, null, "SIN_TURNO", null, null, null, null, null, "00:00", null, BigDecimal.ZERO, null
+                    false, null, null, null, null, "SIN_TURNO", null, null, null, null, null, null, null, "00:00", null, BigDecimal.ZERO, null
             );
         }
     }
@@ -106,7 +165,12 @@ public class ShiftController {
 
     public record ShiftHistoryItemResponse(
             Long turno_id,
+            Long jornada_id,
+            Long turno_anterior_id,
+            BigDecimal saldo_heredado,
             Long user_id,
+            Long empleado_id,
+            String empleado_nombre,
             String usuario,
             String tipo_turno,
             String estado_turno,
@@ -125,7 +189,12 @@ public class ShiftController {
             var cs = v.cashSession();
             return new ShiftHistoryItemResponse(
                     v.shift().id(),
+                    v.shift().jornadaId(),
+                    v.shift().turnoAnteriorId(),
+                    v.shift().saldoHeredado(),
                     v.shift().userId(),
+                    v.shift().empleadoId(),
+                    v.usuarioNombre(),
                     v.usuarioNombre(),
                     v.tipoTurnoNombre(),
                     v.shift().estado().name(),
@@ -181,12 +250,46 @@ public class ShiftController {
         return ResponseEntity.ok(CloseShiftResponse.from(result));
     }
 
+    @PostMapping("/relevo")
+    public ResponseEntity<HandoverResponse> handover(@Valid @RequestBody HandoverRequest request) {
+        var result = manageBusinessDayUseCase.handover(new ManageBusinessDayUseCase.HandoverCommand(
+                request.saldo_final_real(),
+                request.detalle_billetes(),
+                request.observaciones_cierre(),
+                request.tipo_turno_config_id(),
+                request.empleado_entrante_id(),
+                request.pin_rapido(),
+                request.migrar_caja(),
+                request.saldo_inicial_entrante()
+        ));
+        return ResponseEntity.ok(HandoverResponse.from(result));
+    }
+
     @GetMapping("/historial")
     public ResponseEntity<PagedShiftHistoryResponse> history(
+            @RequestParam(required = false) Long jornadaId,
+            @RequestParam(required = false) Long turnoId,
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Long empleadoId,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta,
+            @RequestParam(required = false) Boolean soloConDiferencia,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = manageShiftUseCase.getHistory(page, size);
+        var result = manageShiftUseCase.getHistory(
+                new ManageShiftUseCase.ShiftSearchFilter(
+                        jornadaId,
+                        turnoId,
+                        estado,
+                        empleadoId,
+                        parseBoundaryInstant(desde, false),
+                        parseBoundaryInstant(hasta, true),
+                        soloConDiferencia
+                ),
+                page,
+                size
+        );
         return ResponseEntity.ok(new PagedShiftHistoryResponse(
                 result.items().stream().map(ShiftHistoryItemResponse::from).toList(),
                 result.page(),
@@ -194,5 +297,23 @@ public class ShiftController {
                 result.totalElements(),
                 result.totalPages()
         ));
+    }
+
+    private static Instant parseBoundaryInstant(String raw, boolean endOfDay) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            if (trimmed.length() == 10) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return endOfDay
+                        ? date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).toInstant(ZoneOffset.UTC)
+                        : date.atStartOfDay().toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new ShiftValidationException("TUR_INVALID_DATE_FORMAT", "Formato de fecha inválido: " + trimmed);
+        }
     }
 }

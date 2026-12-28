@@ -12,6 +12,7 @@ import com.pausa.api.contacts.domain.port.out.AccountMovementRepositoryPort;
 import com.pausa.api.contacts.domain.port.out.CustomerCreditPort;
 import com.pausa.api.contacts.domain.port.out.CustomerRepositoryPort;
 import com.pausa.api.contacts.domain.port.out.SupplierRepositoryPort;
+import com.pausa.api.contacts.domain.port.out.SupplierValidationPort;
 import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.port.out.CurrentUserPort;
 import com.pausa.api.shifts.domain.port.out.ActiveShiftPort;
@@ -29,7 +30,8 @@ import java.util.List;
 public class ContactsService implements
         ManageSuppliersUseCase,
         ManageCustomersUseCase,
-        CustomerCreditPort {
+        CustomerCreditPort,
+        SupplierValidationPort {
 
     private static final String HEADER_TIPO_CLIENTE = "TIPO_CLIENTE";
     private static final String HEADER_ESTADO_CREDITO = "ESTADO_CREDITO";
@@ -387,7 +389,33 @@ public class ContactsService implements
         );
     }
 
+    @Override
+    public void validateSupplierBelongsToCompany(Long supplierId, Long companyId) {
+        Supplier supplier = supplierRepository.findSupplierByIdAndCompanyId(supplierId, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "FIA_SUPPLIER_NOT_FOUND",
+                        "Proveedor no encontrado: " + supplierId
+                ));
+        if (!supplier.visible()) {
+            throw new ContactsValidationException(
+                    "FIA_SUPPLIER_INACTIVE",
+                    "El proveedor '" + supplier.nombre() + "' se encuentra desactivado"
+            );
+        }
+    }
+
     // --- CustomerCreditPort consumido por Sales / POS (RN-POS-04, RN-POS-06, RN-FIA-01) ---
+
+    @Override
+    public void validateCustomerBelongsToCompany(Long companyId, Long clienteId) {
+        Customer customer = requireCustomer(clienteId, companyId);
+        if (!customer.visible()) {
+            throw new ContactsValidationException(
+                    "FIA_CLIENT_INACTIVE",
+                    "El cliente '" + customer.nombre() + "' se encuentra dado de baja"
+            );
+        }
+    }
 
     @Override
     @Transactional

@@ -12,6 +12,7 @@ export interface KeyboardShortcut {
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcut[]) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!event.key) return;
       const pressedKey = event.key.toLowerCase();
 
       for (const shortcut of shortcuts) {

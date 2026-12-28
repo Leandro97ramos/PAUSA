@@ -4,6 +4,7 @@ import com.pausa.api.shifts.domain.model.Shift;
 import com.pausa.api.shifts.domain.port.out.ShiftTreasuryPort;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,11 +59,39 @@ public interface ManageShiftUseCase {
     ) {
     }
 
+    record ShiftSearchFilter(
+            Long jornadaId,
+            Long turnoId,
+            String estado,
+            Long empleadoId,
+            Instant desde,
+            Instant hasta,
+            Boolean soloConDiferencia
+    ) {
+        public static ShiftSearchFilter empty() {
+            return new ShiftSearchFilter(null, null, null, null, null, null, null);
+        }
+
+        public boolean isEmpty() {
+            return jornadaId == null
+                    && turnoId == null
+                    && (estado == null || estado.isBlank() || "TODOS".equalsIgnoreCase(estado.trim()))
+                    && empleadoId == null
+                    && desde == null
+                    && hasta == null
+                    && !Boolean.TRUE.equals(soloConDiferencia);
+        }
+    }
+
     ActiveShiftView openShift(OpenShiftCommand command);
 
     CloseShiftResult closeShift(CloseShiftCommand command);
 
     Optional<ActiveShiftView> getCurrentShift();
 
-    PagedShiftHistory getHistory(int page, int size);
+    PagedShiftHistory getHistory(ShiftSearchFilter filter, int page, int size);
+
+    default PagedShiftHistory getHistory(int page, int size) {
+        return getHistory(ShiftSearchFilter.empty(), page, size);
+    }
 }

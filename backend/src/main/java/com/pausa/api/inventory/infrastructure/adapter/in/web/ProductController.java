@@ -1,5 +1,6 @@
 package com.pausa.api.inventory.infrastructure.adapter.in.web;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.pausa.api.inventory.domain.model.PriceHistoryEntry;
 import com.pausa.api.inventory.domain.model.Product;
 import com.pausa.api.inventory.domain.model.ProductPrice;
@@ -8,6 +9,7 @@ import com.pausa.api.inventory.domain.port.in.BulkPriceUpdateUseCase;
 import com.pausa.api.inventory.domain.port.in.GetPriceHistoryQuery;
 import com.pausa.api.inventory.domain.port.in.ImportProductsCsvUseCase;
 import com.pausa.api.inventory.domain.port.in.ManageProductUseCase;
+import com.pausa.api.inventory.domain.port.in.RestockProductsUseCase;
 import com.pausa.api.inventory.domain.port.in.SearchProductsQuery;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -29,6 +31,7 @@ public class ProductController {
     private final ManageProductUseCase manageProductUseCase;
     private final SearchProductsQuery searchProductsQuery;
     private final BulkPriceUpdateUseCase bulkPriceUpdateUseCase;
+    private final RestockProductsUseCase restockProductsUseCase;
     private final GetPriceHistoryQuery getPriceHistoryQuery;
     private final ImportProductsCsvUseCase importProductsCsvUseCase;
 
@@ -36,18 +39,20 @@ public class ProductController {
             ManageProductUseCase manageProductUseCase,
             SearchProductsQuery searchProductsQuery,
             BulkPriceUpdateUseCase bulkPriceUpdateUseCase,
+            RestockProductsUseCase restockProductsUseCase,
             GetPriceHistoryQuery getPriceHistoryQuery,
             ImportProductsCsvUseCase importProductsCsvUseCase
     ) {
         this.manageProductUseCase = manageProductUseCase;
         this.searchProductsQuery = searchProductsQuery;
         this.bulkPriceUpdateUseCase = bulkPriceUpdateUseCase;
+        this.restockProductsUseCase = restockProductsUseCase;
         this.getPriceHistoryQuery = getPriceHistoryQuery;
         this.importProductsCsvUseCase = importProductsCsvUseCase;
     }
 
     public record IdentityDto(
-            @NotBlank @Size(max = 50) String codigo_barras,
+            @Size(max = 50) String codigo_barras,
             @NotBlank @Size(max = 255) String nombre,
             String descripcion,
             @NotNull Long marca_config_id,
@@ -59,10 +64,24 @@ public class ProductController {
 
     public record RoundingDto(
             RoundingRule.RoundingDirection direccion,
-            RoundingRule.RoundingUnit unidad
+            RoundingRule.RoundingUnit unidad,
+            Integer multiplo,
+            String codigo
     ) {
         RoundingRule toDomain() {
-            if (direccion == null || unidad == null) {
+            if (codigo != null && !codigo.isBlank() && direccion == null && multiplo == null) {
+                return RoundingRule.fromCode(codigo);
+            }
+            if (direccion == null) {
+                return RoundingRule.none();
+            }
+            if (direccion == RoundingRule.RoundingDirection.NINGUNO) {
+                return RoundingRule.none();
+            }
+            if (multiplo != null && multiplo > 0) {
+                return new RoundingRule(direccion, unidad, multiplo, codigo);
+            }
+            if (unidad == null) {
                 return RoundingRule.none();
             }
             return new RoundingRule(direccion, unidad);
@@ -117,6 +136,45 @@ public class ProductController {
             RoundingDto redondeo,
             @Size(max = 100) String motivo
     ) {
+    }
+
+    public record RestockItemRequest(
+            @NotNull @JsonAlias("producto_id") Long productoId,
+            @NotNull @DecimalMin("0.0001") @JsonAlias("cantidad_recibida") BigDecimal cantidadRecibida,
+            @DecimalMin("0.00") @JsonAlias("nuevo_precio_costo") BigDecimal nuevoPrecioCosto,
+            @JsonAlias("actualizar_precios") Boolean actualizarPrecios
+    ) {
+    }
+
+    public record RestockRequest(
+            @JsonAlias("proveedor_id") Long proveedorId,
+            @Size(max = 100) String observacion,
+            @Size(max = 100) String motivo,
+            @NotEmpty @Valid List<RestockItemRequest> items
+    ) {
+        String resolvedMotivo() {
+            if (observacion != null && !observacion.isBlank()) {
+                return observacion;
+            }
+            if (motivo != null && !motivo.isBlank()) {
+                return motivo;
+            }
+            return null;
+        }
+    }
+
+    public record RestockResponse(
+            int productos_actualizados,
+            BigDecimal total_unidades_ingresadas,
+            BigDecimal monto_total_estimado
+    ) {
+        static RestockResponse from(RestockProductsUseCase.RestockResult r) {
+            return new RestockResponse(
+                    r.productosActualizados(),
+                    r.totalUnidadesIngresadas(),
+                    r.montoTotalEstimado()
+            );
+        }
     }
 
     public record ProductPriceResponse(
@@ -286,6 +344,11 @@ public class ProductController {
         return ResponseEntity.ok(ProductResponse.from(manageProductUseCase.deactivate(id)));
     }
 
+    @PatchMapping("/{id}/reactivate")
+    public ResponseEntity<ProductResponse> reactivate(@PathVariable Long id) {
+        return ResponseEntity.ok(ProductResponse.from(manageProductUseCase.reactivate(id)));
+    }
+
     @PostMapping("/precios/masivo")
     public ResponseEntity<BulkPriceUpdateUseCase.BulkPriceUpdateResult> bulkPriceUpdate(
             @Valid @RequestBody BulkPriceUpdateRequest request
@@ -301,6 +364,23 @@ public class ProductController {
                 )
         );
         return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/ingreso-stock")
+    public ResponseEntity<RestockResponse> restock(@Valid @RequestBody RestockRequest request) {
+        var result = restockProductsUseCase.restock(new RestockProductsUseCase.RestockCommand(
+                request.proveedorId(),
+                request.resolvedMotivo(),
+                request.items().stream()
+                        .map(i -> new RestockProductsUseCase.RestockItemInput(
+                                i.productoId(),
+                                i.cantidadRecibida(),
+                                i.nuevoPrecioCosto(),
+                                i.actualizarPrecios() == null || i.actualizarPrecios()
+                        ))
+                        .toList()
+        ));
+        return ResponseEntity.ok(RestockResponse.from(result));
     }
 
     public record CsvRowErrorResponse(

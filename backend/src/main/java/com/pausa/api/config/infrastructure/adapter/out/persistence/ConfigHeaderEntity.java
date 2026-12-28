@@ -14,6 +14,10 @@ public class ConfigHeaderEntity {
     @Column(name = "config_type_id", nullable = false)
     private Long configTypeId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "config_type_id", insertable = false, updatable = false)
+    private ConfigTypeEntity configType;
+
     @Column(nullable = false, length = 100)
     private String name;
 
@@ -26,12 +30,27 @@ public class ConfigHeaderEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    public ConfigHeaderEntity() {
+    }
+
+    public ConfigHeaderEntity(Long configTypeId, String name, String code, boolean visible) {
+        this.configTypeId = configTypeId;
+        this.name = name;
+        this.code = code;
+        this.visible = visible;
+        this.createdAt = Instant.now();
+    }
+
     public Long getId() {
         return id;
     }
 
     public Long getConfigTypeId() {
         return configTypeId;
+    }
+
+    public ConfigTypeEntity getConfigType() {
+        return configType;
     }
 
     public String getName() {

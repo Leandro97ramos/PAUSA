@@ -15,6 +15,12 @@ public interface UserRepositoryPort {
 
     List<UserAccount> findVisibleByCompanyId(Long companyId);
 
+    List<UserAccount> findAllByCompanyId(Long companyId);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
+    UserAccount save(UserAccount user);
+
     Map<Long, String> findNamesByIds(Set<Long> userIds);
 
     void updatePasswordHash(Long userId, String newPasswordHash);

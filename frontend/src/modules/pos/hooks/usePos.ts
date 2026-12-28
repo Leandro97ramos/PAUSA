@@ -6,6 +6,7 @@ import type {
   CreateSalePayload,
   PosCatalogProduct,
   ReconcileQuickSalePayload,
+  SalesHistoryFilterParams,
 } from '../types/pos.types';
 
 export function resolvePriceForList(product: PosCatalogProduct, nroLista: number): number {
@@ -40,7 +41,7 @@ export function usePosProductSearch(
 }
 
 export function useSalesHistoryQuery(
-  params: { soloTurnoActual?: boolean; estado?: string; page?: number },
+  params: SalesHistoryFilterParams,
   enabled = true
 ) {
   return useQuery({

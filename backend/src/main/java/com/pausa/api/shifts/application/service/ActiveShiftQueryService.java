@@ -23,7 +23,7 @@ public class ActiveShiftQueryService implements ActiveShiftPort {
 
     @Override
     public Optional<ActiveShiftInfo> findOpenShift(Long companyId, Long userId) {
-        return shiftRepository.findOpenByCompanyAndUser(companyId, userId)
+        return shiftRepository.findOpenByCompany(companyId)
                 .map(s -> new ActiveShiftInfo(
                         s.id(),
                         s.companyId(),
@@ -38,7 +38,7 @@ public class ActiveShiftQueryService implements ActiveShiftPort {
         return findOpenShift(companyId, userId)
                 .orElseThrow(() -> new ForbiddenOperationException(
                         "TUR_SHIFT_REQUIRED",
-                        "Operación rechazada: no existe un turno ABIERTO para el operador actual (RN-TUR-01)"
+                        "Operación rechazada: no existe un turno ABIERTO en la sucursal (RN-TUR-01)"
                 ));
     }
 }

@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -24,25 +25,57 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
     }
 
     @Override
+    public Optional<Shift> findOpenByCompany(Long companyId) {
+        return shiftJpaRepository.findFirstByCompanyIdAndEstadoOrderByFechaAperturaDesc(companyId, "ABIERTO")
+                .map(this::toDomain);
+    }
+
+    @Override
     public Optional<Shift> findByIdAndCompanyId(Long id, Long companyId) {
         return shiftJpaRepository.findByIdAndCompanyId(id, companyId).map(this::toDomain);
     }
 
     @Override
+    public List<Shift> findAllByJornadaIdOrderByFechaAperturaAsc(Long jornadaId) {
+        return shiftJpaRepository.findAllByJornadaIdOrderByFechaAperturaAsc(jornadaId).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<Shift> findAllByCompanyIdOrderByFechaAperturaDesc(Long companyId) {
+        return shiftJpaRepository.findAllByCompanyIdOrderByFechaAperturaDesc(companyId).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
     public Shift save(Shift shift) {
+        return toDomain(shiftJpaRepository.save(toEntity(shift)));
+    }
+
+    @Override
+    public Shift saveAndFlush(Shift shift) {
+        return toDomain(shiftJpaRepository.saveAndFlush(toEntity(shift)));
+    }
+
+    private ShiftEntity toEntity(Shift shift) {
         ShiftEntity entity = shift.id() != null
                 ? shiftJpaRepository.findById(shift.id()).orElseGet(ShiftEntity::new)
                 : new ShiftEntity();
 
         entity.setCompanyId(shift.companyId());
         entity.setUserId(shift.userId());
+        entity.setEmpleadoId(shift.empleadoId());
         entity.setTipoTurnoConfigId(shift.tipoTurnoConfigId());
+        entity.setJornadaId(shift.jornadaId());
+        entity.setTurnoAnteriorId(shift.turnoAnteriorId());
+        entity.setSaldoHeredado(shift.saldoHeredado());
         entity.setFechaApertura(shift.fechaApertura());
         entity.setFechaCierre(shift.fechaCierre());
         entity.setEstado(shift.estado().name());
         entity.setObservaciones(shift.observaciones());
-
-        return toDomain(shiftJpaRepository.save(entity));
+        return entity;
     }
 
     @Override
@@ -64,7 +97,11 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
                 e.getId(),
                 e.getCompanyId(),
                 e.getUserId(),
+                e.getEmpleadoId(),
                 e.getTipoTurnoConfigId(),
+                e.getJornadaId(),
+                e.getTurnoAnteriorId(),
+                e.getSaldoHeredado(),
                 e.getFechaApertura(),
                 e.getFechaCierre(),
                 Shift.ShiftStatus.valueOf(e.getEstado()),

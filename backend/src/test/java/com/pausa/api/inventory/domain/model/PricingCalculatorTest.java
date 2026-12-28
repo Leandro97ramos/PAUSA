@@ -82,4 +82,56 @@ class PricingCalculatorTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("mayor a 0");
     }
+
+    @Test
+    void shouldSupportGenericRoundingDirectionAndMultiple() {
+        // ARRIBA múltiplo 50: 1234 -> 1250
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1234.00"), RoundingRule.RoundingDirection.ARRIBA, 50
+        )).isEqualByComparingTo("1250.00");
+
+        // CERCANO múltiplo 50: 1224 -> 1200, 1225 -> 1250, 1234 -> 1250
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1224.00"), RoundingRule.RoundingDirection.CERCANO, 50
+        )).isEqualByComparingTo("1200.00");
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1225.00"), RoundingRule.RoundingDirection.CERCANO, 50
+        )).isEqualByComparingTo("1250.00");
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1234.00"), RoundingRule.RoundingDirection.CERCANO, 50
+        )).isEqualByComparingTo("1250.00");
+
+        // ABAJO múltiplo 100: 1665.90 -> 1600
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1665.90"), RoundingRule.RoundingDirection.ABAJO, 100
+        )).isEqualByComparingTo("1600.00");
+
+        // NINGUNO: mantiene escala estándar 2 decimales
+        assertThat(PricingCalculator.applyRounding(
+                new BigDecimal("1665.90"), RoundingRule.RoundingDirection.NINGUNO, 1
+        )).isEqualByComparingTo("1665.90");
+
+        // Múltiplo 500 ARRIBA vía calculateFinalPrice
+        BigDecimal up500 = PricingCalculator.calculateFinalPrice(
+                new BigDecimal("1000.00"), new BigDecimal("23.40"),
+                RoundingRule.RoundingDirection.ARRIBA, 500
+        );
+        assertThat(up500).isEqualByComparingTo("1500.00");
+    }
+
+    @Test
+    void shouldPreserveAllFiveClassicRoundingCodes() {
+        BigDecimal amount = new BigDecimal("1665.90");
+
+        assertThat(PricingCalculator.applyRounding(amount, RoundingRule.fromClassicCode("NINGUNO").orElseThrow()))
+                .isEqualByComparingTo("1665.90");
+        assertThat(PricingCalculator.applyRounding(amount, RoundingRule.fromClassicCode("ARRIBA_DECENA").orElseThrow()))
+                .isEqualByComparingTo("1670.00");
+        assertThat(PricingCalculator.applyRounding(amount, RoundingRule.fromClassicCode("ABAJO_DECENA").orElseThrow()))
+                .isEqualByComparingTo("1660.00");
+        assertThat(PricingCalculator.applyRounding(amount, RoundingRule.fromClassicCode("ARRIBA_CENTENA").orElseThrow()))
+                .isEqualByComparingTo("1700.00");
+        assertThat(PricingCalculator.applyRounding(amount, RoundingRule.fromClassicCode("ABAJO_CENTENA").orElseThrow()))
+                .isEqualByComparingTo("1600.00");
+    }
 }

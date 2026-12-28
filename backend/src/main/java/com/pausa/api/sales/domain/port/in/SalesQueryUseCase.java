@@ -12,10 +12,20 @@ public interface SalesQueryUseCase {
 
     record SaleSearchFilter(
             Boolean soloTurnoActual,
+            Long turnoId,
+            Long jornadaId,
+            Long empleadoId,
+            Long metodoPagoId,
             String estado,
+            String q,
+            Boolean conDevolucion,
+            Boolean conF10,
             Instant desde,
             Instant hasta
     ) {
+        public SaleSearchFilter(Boolean soloTurnoActual, String estado, Instant desde, Instant hasta) {
+            this(soloTurnoActual, null, null, null, null, estado, null, null, null, desde, hasta);
+        }
     }
 
     record PagedSales(
@@ -23,8 +33,18 @@ public interface SalesQueryUseCase {
             int page,
             int size,
             long totalElements,
-            int totalPages
+            int totalPages,
+            BigDecimal totalMonto
     ) {
+        public PagedSales(
+                List<Sale> items,
+                int page,
+                int size,
+                long totalElements,
+                int totalPages
+        ) {
+            this(items, page, size, totalElements, totalPages, BigDecimal.ZERO);
+        }
     }
 
     record SaleFullDetail(

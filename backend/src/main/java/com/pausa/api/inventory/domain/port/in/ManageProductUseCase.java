@@ -64,4 +64,6 @@ public interface ManageProductUseCase {
     Product update(Long productId, UpdateProductCommand command);
 
     Product deactivate(Long productId);
+
+    Product reactivate(Long productId);
 }

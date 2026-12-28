@@ -10,7 +10,6 @@ import java.math.RoundingMode;
 public final class PricingCalculator {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
-    private static final BigDecimal TEN = BigDecimal.TEN;
 
     private PricingCalculator() {
     }
@@ -31,6 +30,15 @@ public final class PricingCalculator {
         BigDecimal rawPrice = precioCosto.multiply(factor);
 
         return applyRounding(rawPrice, roundingRule);
+    }
+
+    public static BigDecimal calculateFinalPrice(
+            BigDecimal precioCosto,
+            BigDecimal margenUtilidad,
+            RoundingRule.RoundingDirection direction,
+            int multiplo
+    ) {
+        return calculateFinalPrice(precioCosto, margenUtilidad, RoundingRule.of(direction, multiplo));
     }
 
     /**
@@ -67,20 +75,36 @@ public final class PricingCalculator {
 
     public static BigDecimal applyRounding(BigDecimal amount, RoundingRule rule) {
         if (rule == null
+                || rule.direction() == null
                 || rule.direction() == RoundingRule.RoundingDirection.NINGUNO
-                || rule.unit() == RoundingRule.RoundingUnit.NINGUNA) {
+                || (rule.multiplo() == null && rule.unit() == RoundingRule.RoundingUnit.NINGUNA)) {
             return amount.setScale(2, RoundingMode.HALF_UP);
         }
+        return applyRounding(amount, rule.direction(), rule.effectiveMultiplo());
+    }
 
-        BigDecimal step = switch (rule.unit()) {
-            case DECENA -> TEN;
-            case CENTENA -> HUNDRED;
-            case NINGUNA -> BigDecimal.ONE;
+    public static BigDecimal applyRounding(
+            BigDecimal amount,
+            RoundingRule.RoundingDirection direction,
+            int multiplo
+    ) {
+        if (amount == null) {
+            throw new IllegalArgumentException("El monto a redondear es obligatorio");
+        }
+        if (direction == null || direction == RoundingRule.RoundingDirection.NINGUNO) {
+            return amount.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (multiplo <= 0) {
+            throw new IllegalArgumentException("El múltiplo de redondeo debe ser mayor a 0");
+        }
+
+        BigDecimal step = BigDecimal.valueOf(multiplo);
+        RoundingMode mode = switch (direction) {
+            case ARRIBA -> RoundingMode.CEILING;
+            case ABAJO -> RoundingMode.FLOOR;
+            case CERCANO -> RoundingMode.HALF_UP;
+            case NINGUNO -> RoundingMode.HALF_UP;
         };
-
-        RoundingMode mode = rule.direction() == RoundingRule.RoundingDirection.ARRIBA
-                ? RoundingMode.CEILING
-                : RoundingMode.FLOOR;
 
         return amount.divide(step, 0, mode)
                 .multiply(step)

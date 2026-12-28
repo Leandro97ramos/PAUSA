@@ -17,6 +17,8 @@ public interface ProductJpaRepository extends JpaRepository<ProductEntity, Long>
 
     boolean existsByElementoIdAndCompanyId(Long elementoId, Long companyId);
 
+    boolean existsByElementoIdAndCompanyIdNot(Long elementoId, Long companyId);
+
     @Query("""
             SELECT p FROM ProductEntity p
             JOIN p.elemento e

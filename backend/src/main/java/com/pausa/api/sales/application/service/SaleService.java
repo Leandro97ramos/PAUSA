@@ -203,6 +203,11 @@ public class SaleService implements
             );
         }
 
+        // Aislamiento multi-kiosco: validar pertenencia del cliente en ventas NO fiadas (las fiadas lo validan en validateAndRegisterCharge)
+        if (command.clienteId() != null && allocation.montoFiado().compareTo(BigDecimal.ZERO) == 0) {
+            customerCreditPort.validateCustomerBelongsToCompany(companyId, command.clienteId());
+        }
+
         Instant now = Instant.now();
         Sale savedSale = saleRepository.save(new Sale(
                 null,
@@ -254,7 +259,12 @@ public class SaleService implements
         Long userId = currentUserPort.getCurrentUserId();
 
         Long turnoFilter = null;
-        if (Boolean.TRUE.equals(filter.soloTurnoActual())) {
+        Long jornadaFilter = null;
+        if (filter.turnoId() != null) {
+            turnoFilter = filter.turnoId();
+        } else if (filter.jornadaId() != null) {
+            jornadaFilter = filter.jornadaId();
+        } else if (Boolean.TRUE.equals(filter.soloTurnoActual())) {
             turnoFilter = activeShiftPort.findOpenShift(companyId, userId)
                     .map(ActiveShiftPort.ActiveShiftInfo::turnoId)
                     .orElse(-1L);
@@ -263,11 +273,19 @@ public class SaleService implements
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         return saleRepository.search(
-                companyId,
-                turnoFilter,
-                filter.estado(),
-                filter.desde(),
-                filter.hasta(),
+                new SaleRepositoryPort.SaleQueryCriteria(
+                        companyId,
+                        turnoFilter,
+                        jornadaFilter,
+                        filter.empleadoId(),
+                        filter.metodoPagoId(),
+                        filter.estado(),
+                        filter.q(),
+                        filter.conDevolucion(),
+                        filter.conF10(),
+                        filter.desde(),
+                        filter.hasta()
+                ),
                 safePage,
                 safeSize
         );

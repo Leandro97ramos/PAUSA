@@ -9,6 +9,7 @@ import type {
   ReconcileQuickSalePayload,
   ReconcileQuickSaleResponse,
   SaleRecord,
+  SalesHistoryFilterParams,
 } from '../types/pos.types';
 
 export const posService = {
@@ -31,10 +32,21 @@ export const posService = {
   createSale: (payload: CreateSalePayload) =>
     apiPost<CreateSaleConfirmationResponse>('/api/v1/ventas', payload),
 
-  listSales: (params: { soloTurnoActual?: boolean; estado?: string; page?: number; size?: number }) => {
+  listSales: (params: SalesHistoryFilterParams) => {
     const qs = new URLSearchParams();
-    qs.set('soloTurnoActual', String(params.soloTurnoActual ?? true));
-    if (params.estado) qs.set('estado', params.estado);
+    if (params.soloTurnoActual !== undefined) {
+      qs.set('soloTurnoActual', String(params.soloTurnoActual));
+    }
+    if (params.turnoId != null) qs.set('turnoId', String(params.turnoId));
+    if (params.jornadaId != null) qs.set('jornadaId', String(params.jornadaId));
+    if (params.empleadoId != null) qs.set('empleadoId', String(params.empleadoId));
+    if (params.metodoPagoId != null) qs.set('metodoPagoId', String(params.metodoPagoId));
+    if (params.estado && params.estado !== 'TODOS') qs.set('estado', params.estado);
+    if (params.q && params.q.trim()) qs.set('q', params.q.trim());
+    if (params.conDevolucion) qs.set('conDevolucion', 'true');
+    if (params.conF10) qs.set('conF10', 'true');
+    if (params.desde) qs.set('desde', params.desde);
+    if (params.hasta) qs.set('hasta', params.hasta);
     qs.set('page', String(params.page ?? 0));
     qs.set('size', String(params.size ?? 20));
     return apiGet<PagedSalesResponse>(`/api/v1/ventas?${qs.toString()}`);

@@ -1,5 +1,5 @@
 export type StockStatus = 'NORMAL' | 'CRITICO' | 'SIN_STOCK';
-export type RoundingDirection = 'ARRIBA' | 'ABAJO' | 'NINGUNO';
+export type RoundingDirection = 'ARRIBA' | 'ABAJO' | 'CERCANO' | 'NINGUNO';
 export type RoundingUnit = 'DECENA' | 'CENTENA' | 'NINGUNA';
 
 export interface PriceListItem {
@@ -46,7 +46,7 @@ export interface PagedProductsResponse {
 }
 
 export interface ProductIdentityPayload {
-  codigo_barras: string;
+  codigo_barras?: string;
   nombre: string;
   descripcion?: string;
   marca_config_id: number;
@@ -56,8 +56,10 @@ export interface ProductIdentityPayload {
 }
 
 export interface RoundingPayload {
-  direccion: RoundingDirection;
-  unidad: RoundingUnit;
+  direccion?: RoundingDirection;
+  unidad?: RoundingUnit;
+  multiplo?: number;
+  codigo?: string;
 }
 
 export interface ProductFinancePayload {
@@ -132,4 +134,23 @@ export interface CsvImportResponse {
   importados: number;
   errores: number;
   detalle_errores: CsvRowErrorItem[];
+}
+
+export interface RestockItemPayload {
+  productoId: number;
+  cantidadRecibida: number;
+  nuevoPrecioCosto?: number | null;
+  actualizarPrecios?: boolean;
+}
+
+export interface RestockProductsPayload {
+  proveedorId?: number | null;
+  observacion?: string;
+  items: RestockItemPayload[];
+}
+
+export interface RestockProductsResponse {
+  productos_actualizados: number;
+  total_unidades_ingresadas: number;
+  monto_total_estimado: number;
 }

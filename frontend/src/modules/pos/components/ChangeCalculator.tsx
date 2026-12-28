@@ -36,8 +36,8 @@ export function ChangeCalculator({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-900">
           <Banknote className="h-4 w-4 text-emerald-600" />
           Calculadora de Vuelto (Efectivo)
@@ -76,7 +76,7 @@ export function ChangeCalculator({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-[11px] font-semibold text-emerald-900">
             Recibido en Efectivo ($)

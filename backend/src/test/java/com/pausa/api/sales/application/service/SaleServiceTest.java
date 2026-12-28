@@ -386,4 +386,82 @@ class SaleServiceTest {
         assertThat(finalResult.quickSale().saldoPendiente()).isEqualByComparingTo("0.00");
         assertThat(finalResult.quickSale().imputaciones()).hasSize(2);
     }
+
+    @Test
+    void shouldValidateCustomerBelongsToCompanyEvenOnCashSale() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(2L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(2L);
+        when(activeShiftPort.requireOpenShift(2L, 2L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(205L, 2L, 2L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(12L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        12L, "METODOS_PAGO", "EFECTIVO", "Efectivo", true, Map.of()
+                )));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        saleService.processSale(new ProcessSaleUseCase.ProcessSaleCommand(
+                99L,
+                null,
+                1,
+                List.of(new ProcessSaleUseCase.SaleItemInput(
+                        null, "Varios F10", true, 1, BigDecimal.ONE, new BigDecimal("1000.00"), BigDecimal.ZERO
+                )),
+                List.of(new ProcessSaleUseCase.SalePaymentInput(12L, new BigDecimal("1000.00")))
+        ));
+
+        verify(customerCreditPort).validateCustomerBelongsToCompany(2L, 99L);
+    }
+
+    @Test
+    void listSales_shouldRespectPrecedenceTurnoIdOverJornadaIdOverSoloTurnoActualAndPropagateFilters() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(10L);
+        when(saleRepository.search(any(SaleRepositoryPort.SaleQueryCriteria.class), anyInt(), anyInt()))
+                .thenReturn(new com.pausa.api.sales.domain.port.in.SalesQueryUseCase.PagedSales(
+                        List.of(), 0, 20, 0L, 0, BigDecimal.ZERO
+                ));
+
+        Instant desde = Instant.parse("2026-12-01T00:00:00Z");
+        Instant hasta = Instant.parse("2026-12-31T23:59:59Z");
+
+        // 1) turnoId explícito tiene precedencia sobre jornadaId y soloTurnoActual
+        saleService.listSales(new com.pausa.api.sales.domain.port.in.SalesQueryUseCase.SaleSearchFilter(
+                true, 200L, 100L, 30L, 12L, "CONFIRMADA", "FAC-1", true, true, desde, hasta
+        ), -2, 500);
+
+        ArgumentCaptor<SaleRepositoryPort.SaleQueryCriteria> captor =
+                ArgumentCaptor.forClass(SaleRepositoryPort.SaleQueryCriteria.class);
+        verify(saleRepository).search(captor.capture(), eq(0), eq(100));
+        SaleRepositoryPort.SaleQueryCriteria c1 = captor.getValue();
+        assertThat(c1.companyId()).isEqualTo(1L);
+        assertThat(c1.turnoId()).isEqualTo(200L);
+        assertThat(c1.jornadaId()).isNull();
+        assertThat(c1.empleadoId()).isEqualTo(30L);
+        assertThat(c1.metodoPagoId()).isEqualTo(12L);
+        assertThat(c1.estado()).isEqualTo("CONFIRMADA");
+        assertThat(c1.q()).isEqualTo("FAC-1");
+        assertThat(c1.conDevolucion()).isTrue();
+        assertThat(c1.conF10()).isTrue();
+        assertThat(c1.desde()).isEqualTo(desde);
+        assertThat(c1.hasta()).isEqualTo(hasta);
+        verify(activeShiftPort, never()).findOpenShift(any(), any());
+
+        // 2) jornadaId tiene precedencia sobre soloTurnoActual
+        saleService.listSales(new com.pausa.api.sales.domain.port.in.SalesQueryUseCase.SaleSearchFilter(
+                true, null, 100L, null, null, null, null, null, null, null, null
+        ), 0, 20);
+        verify(saleRepository, times(1)).search(captor.capture(), eq(0), eq(20));
+        SaleRepositoryPort.SaleQueryCriteria c2 = captor.getValue();
+        assertThat(c2.turnoId()).isNull();
+        assertThat(c2.jornadaId()).isEqualTo(100L);
+        verify(activeShiftPort, never()).findOpenShift(any(), any());
+
+        // 3) Sin turnoId ni jornadaId, soloTurnoActual = true consulta turno abierto
+        when(activeShiftPort.findOpenShift(1L, 10L)).thenReturn(Optional.empty());
+        saleService.listSales(new com.pausa.api.sales.domain.port.in.SalesQueryUseCase.SaleSearchFilter(
+                true, null, null, null, null, null, null, null, null, null, null
+        ), 0, 20);
+        verify(saleRepository, times(2)).search(captor.capture(), eq(0), eq(20));
+        assertThat(captor.getValue().turnoId()).isEqualTo(-1L);
+    }
 }

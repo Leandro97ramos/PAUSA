@@ -1,18 +1,22 @@
 import { createContext, useContext, useState } from 'react';
 import { useAuth } from './AuthContext';
-import { useCurrentShiftQuery } from '../modules/shifts/hooks/useShifts';
+import { useCurrentDayQuery, useCurrentShiftQuery } from '../modules/shifts/hooks/useShifts';
 import { useCurrentCashQuery } from '../modules/treasury/hooks/useTreasury';
-import type { CurrentShiftResponse } from '../modules/shifts/types/shifts.types';
+import type { CurrentDayResponse, CurrentShiftResponse } from '../modules/shifts/types/shifts.types';
 import type { CashDashboardResponse } from '../modules/treasury/types/treasury.types';
 
 interface ShiftContextValue {
   currentShift: CurrentShiftResponse | null;
+  currentDay: CurrentDayResponse | null;
   cashDashboard: CashDashboardResponse | null;
   isShiftOpen: boolean;
+  isDayOpen: boolean;
   isLoadingShift: boolean;
   openShiftModalVisible: boolean;
   closeShiftModalVisible: boolean;
-  quickSwitchModalVisible: boolean;
+  startDayModalVisible: boolean;
+  handoverModalVisible: boolean;
+  endDayModalVisible: boolean;
   quickMovementModalVisible: boolean;
   quickMovementDefaultIngreso: boolean;
   salesHistoryModalVisible: boolean;
@@ -21,8 +25,12 @@ interface ShiftContextValue {
   hideOpenShiftModal: () => void;
   showCloseShiftModal: () => void;
   hideCloseShiftModal: () => void;
-  showQuickSwitchModal: () => void;
-  hideQuickSwitchModal: () => void;
+  showStartDayModal: () => void;
+  hideStartDayModal: () => void;
+  showHandoverModal: () => void;
+  hideHandoverModal: () => void;
+  showEndDayModal: () => void;
+  hideEndDayModal: () => void;
   showQuickMovementModal: (defaultEsIngreso?: boolean) => void;
   hideQuickMovementModal: () => void;
   showSalesHistoryModal: () => void;
@@ -36,12 +44,16 @@ const ShiftContext = createContext<ShiftContextValue | undefined>(undefined);
 export function ShiftProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
   const shiftQuery = useCurrentShiftQuery(isAuthenticated);
+  const dayQuery = useCurrentDayQuery(isAuthenticated);
   const isShiftOpen = Boolean(shiftQuery.data?.activo);
+  const isDayOpen = Boolean(dayQuery.data?.abierta);
   const cashQuery = useCurrentCashQuery(isAuthenticated && isShiftOpen);
 
   const [openShiftModalVisible, setOpenShiftModalVisible] = useState(false);
   const [closeShiftModalVisible, setCloseShiftModalVisible] = useState(false);
-  const [quickSwitchModalVisible, setQuickSwitchModalVisible] = useState(false);
+  const [startDayModalVisible, setStartDayModalVisible] = useState(false);
+  const [handoverModalVisible, setHandoverModalVisible] = useState(false);
+  const [endDayModalVisible, setEndDayModalVisible] = useState(false);
   const [quickMovementModalVisible, setQuickMovementModalVisible] = useState(false);
   const [quickMovementDefaultIngreso, setQuickMovementDefaultIngreso] = useState(false);
   const [salesHistoryModalVisible, setSalesHistoryModalVisible] = useState(false);
@@ -56,12 +68,16 @@ export function ShiftProvider({ children }: { children: React.ReactNode }) {
     <ShiftContext.Provider
       value={{
         currentShift: shiftQuery.data ?? null,
+        currentDay: dayQuery.data ?? null,
         cashDashboard: isShiftOpen ? (cashQuery.data ?? null) : null,
         isShiftOpen,
-        isLoadingShift: shiftQuery.isLoading,
+        isDayOpen,
+        isLoadingShift: shiftQuery.isLoading || dayQuery.isLoading,
         openShiftModalVisible,
         closeShiftModalVisible,
-        quickSwitchModalVisible,
+        startDayModalVisible,
+        handoverModalVisible,
+        endDayModalVisible,
         quickMovementModalVisible,
         quickMovementDefaultIngreso,
         salesHistoryModalVisible,
@@ -70,8 +86,12 @@ export function ShiftProvider({ children }: { children: React.ReactNode }) {
         hideOpenShiftModal: () => setOpenShiftModalVisible(false),
         showCloseShiftModal: () => setCloseShiftModalVisible(true),
         hideCloseShiftModal: () => setCloseShiftModalVisible(false),
-        showQuickSwitchModal: () => setQuickSwitchModalVisible(true),
-        hideQuickSwitchModal: () => setQuickSwitchModalVisible(false),
+        showStartDayModal: () => setStartDayModalVisible(true),
+        hideStartDayModal: () => setStartDayModalVisible(false),
+        showHandoverModal: () => setHandoverModalVisible(true),
+        hideHandoverModal: () => setHandoverModalVisible(false),
+        showEndDayModal: () => setEndDayModalVisible(true),
+        hideEndDayModal: () => setEndDayModalVisible(false),
         showQuickMovementModal,
         hideQuickMovementModal: () => setQuickMovementModalVisible(false),
         showSalesHistoryModal: () => setSalesHistoryModalVisible(true),

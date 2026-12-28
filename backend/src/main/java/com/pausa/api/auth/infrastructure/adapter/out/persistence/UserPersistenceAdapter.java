@@ -38,6 +38,35 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     @Override
+    public List<UserAccount> findAllByCompanyId(Long companyId) {
+        return userJpaRepository.findAllByCompanyIdOrderByNombreAsc(companyId).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    public boolean existsByUsernameIgnoreCase(String username) {
+        return userJpaRepository.existsByUsernameIgnoreCase(username);
+    }
+
+    @Override
+    public UserAccount save(UserAccount user) {
+        UserEntity entity = user.id() != null
+                ? userJpaRepository.findById(user.id()).orElseGet(UserEntity::new)
+                : new UserEntity();
+        entity.setCompanyId(user.companyId());
+        entity.setNombre(user.nombre());
+        entity.setUsername(user.username());
+        entity.setEmail(user.email());
+        entity.setPasswordHash(user.passwordHash());
+        entity.setPinRapidoHash(user.pinRapidoHash());
+        entity.setRol(user.rol());
+        entity.setVisible(user.visible());
+        entity.setUpdatedAt(Instant.now());
+        return toDomain(userJpaRepository.save(entity));
+    }
+
+    @Override
     public Map<Long, String> findNamesByIds(Set<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();

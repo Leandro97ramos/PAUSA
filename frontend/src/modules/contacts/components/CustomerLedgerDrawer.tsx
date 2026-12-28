@@ -139,14 +139,14 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50">
-      <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div className="flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl">
         {/* Cabecera */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900">{liveCustomer.nombre}</h2>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-lg font-bold text-slate-900">{liveCustomer.nombre}</h2>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   liveCustomer.credito_activo
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-rose-100 text-rose-800'
@@ -163,7 +163,7 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <WhatsAppButton
               phone={liveCustomer.telefono}
               nombre={liveCustomer.nombre}
@@ -179,10 +179,10 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
           </div>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* Resumen de Saldo y Límite */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <span className="text-xs font-semibold text-slate-500">Saldo Actual (Deuda)</span>
                 <p
@@ -229,7 +229,7 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
 
           {/* Formulario de Cobro / Abono (RN-FIA-02) */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <CreditCard className="h-4 w-4 text-emerald-600" />
                 Registrar Cobro / Abono en Cuenta Corriente
@@ -320,18 +320,18 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     type="text"
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
                     placeholder="Concepto / observación opcional (ej: Entrega quincena)"
-                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={registerPayment.isPending}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {registerPayment.isPending ? 'Registrando...' : 'Confirmar Abono'}
                   </button>

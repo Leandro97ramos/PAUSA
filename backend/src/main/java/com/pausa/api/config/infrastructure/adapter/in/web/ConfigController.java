@@ -2,14 +2,19 @@ package com.pausa.api.config.infrastructure.adapter.in.web;
 
 import com.pausa.api.config.domain.model.ConfigDetail;
 import com.pausa.api.config.domain.model.ConfigHeader;
+import com.pausa.api.config.domain.model.ConfigType;
 import com.pausa.api.config.domain.port.in.GetCatalogueQuery;
 import com.pausa.api.config.domain.port.in.ListConfigHeadersQuery;
+import com.pausa.api.config.domain.port.in.ListConfigTypesQuery;
 import com.pausa.api.config.domain.port.in.ManageConfigDetailUseCase;
+import com.pausa.api.config.domain.port.in.ManageConfigHeaderUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,25 +26,51 @@ public class ConfigController {
 
     private final GetCatalogueQuery getCatalogueQuery;
     private final ListConfigHeadersQuery listConfigHeadersQuery;
+    private final ListConfigTypesQuery listConfigTypesQuery;
+    private final ManageConfigHeaderUseCase manageConfigHeaderUseCase;
     private final ManageConfigDetailUseCase manageConfigDetailUseCase;
 
     public ConfigController(
             GetCatalogueQuery getCatalogueQuery,
             ListConfigHeadersQuery listConfigHeadersQuery,
+            ListConfigTypesQuery listConfigTypesQuery,
+            ManageConfigHeaderUseCase manageConfigHeaderUseCase,
             ManageConfigDetailUseCase manageConfigDetailUseCase
     ) {
         this.getCatalogueQuery = getCatalogueQuery;
         this.listConfigHeadersQuery = listConfigHeadersQuery;
+        this.listConfigTypesQuery = listConfigTypesQuery;
+        this.manageConfigHeaderUseCase = manageConfigHeaderUseCase;
         this.manageConfigDetailUseCase = manageConfigDetailUseCase;
+    }
+
+    public record ConfigTypeResponse(
+            Long id,
+            String nombre,
+            boolean esCatalogo
+    ) {
+        static ConfigTypeResponse from(ConfigType t) {
+            return new ConfigTypeResponse(t.id(), t.name(), t.catalogue());
+        }
     }
 
     public record ConfigHeaderResponse(
             Long id,
             String codigo,
-            String nombre
+            String nombre,
+            Long tipoId,
+            String tipoNombre,
+            boolean esCatalogo
     ) {
         static ConfigHeaderResponse from(ConfigHeader h) {
-            return new ConfigHeaderResponse(h.id(), h.code(), h.name());
+            return new ConfigHeaderResponse(
+                    h.id(),
+                    h.code(),
+                    h.name(),
+                    h.configTypeId(),
+                    h.tipoNombre(),
+                    h.esCatalogo()
+            );
         }
     }
 
@@ -75,6 +106,13 @@ public class ConfigController {
     ) {
     }
 
+    public record CreateConfigHeaderRequest(
+            @NotNull Long tipoId,
+            @NotBlank @Size(max = 100) String nombre,
+            @Size(max = 50) String codigo
+    ) {
+    }
+
     public record CreateConfigDetailRequest(
             @NotBlank @Size(max = 50) String headerCode,
             boolean global,
@@ -96,12 +134,35 @@ public class ConfigController {
     ) {
     }
 
+    @GetMapping("/tipos")
+    public ResponseEntity<List<ConfigTypeResponse>> listTypes() {
+        List<ConfigTypeResponse> response = listConfigTypesQuery.listAllTypes().stream()
+                .map(ConfigTypeResponse::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/cabeceras")
     public ResponseEntity<List<ConfigHeaderResponse>> listHeaders() {
         List<ConfigHeaderResponse> response = listConfigHeadersQuery.listVisibleHeaders().stream()
                 .map(ConfigHeaderResponse::from)
                 .toList();
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/cabeceras")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ConfigHeaderResponse> createHeader(
+            @Valid @RequestBody CreateConfigHeaderRequest request
+    ) {
+        ConfigHeader created = manageConfigHeaderUseCase.createHeader(
+                new ManageConfigHeaderUseCase.CreateConfigHeaderCommand(
+                        request.tipoId(),
+                        request.nombre(),
+                        request.codigo()
+                )
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(ConfigHeaderResponse.from(created));
     }
 
     @GetMapping("/catalogo/{headerCode}")

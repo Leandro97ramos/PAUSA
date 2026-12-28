@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.application.service;
 
+import com.pausa.api.auth.domain.port.out.EmployeeRepositoryPort;
 import com.pausa.api.auth.domain.port.out.UserRepositoryPort;
 import com.pausa.api.config.domain.port.out.ConfigLookupPort;
 import com.pausa.api.config.domain.port.out.ConfigValidationPort;
@@ -35,6 +36,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
     private final ShiftTreasuryPort shiftTreasuryPort;
     private final ConfigValidationPort configValidationPort;
     private final ConfigLookupPort configLookupPort;
+    private final EmployeeRepositoryPort employeeRepository;
     private final UserRepositoryPort userRepositoryPort;
     private final PendingShiftWarningsPort pendingShiftWarningsPort;
     private final CurrentUserPort currentUserPort;
@@ -44,6 +46,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
             ShiftTreasuryPort shiftTreasuryPort,
             ConfigValidationPort configValidationPort,
             ConfigLookupPort configLookupPort,
+            EmployeeRepositoryPort employeeRepository,
             UserRepositoryPort userRepositoryPort,
             PendingShiftWarningsPort pendingShiftWarningsPort,
             CurrentUserPort currentUserPort
@@ -52,6 +55,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
         this.shiftTreasuryPort = shiftTreasuryPort;
         this.configValidationPort = configValidationPort;
         this.configLookupPort = configLookupPort;
+        this.employeeRepository = employeeRepository;
         this.userRepositoryPort = userRepositoryPort;
         this.pendingShiftWarningsPort = pendingShiftWarningsPort;
         this.currentUserPort = currentUserPort;
@@ -63,11 +67,11 @@ public class ShiftManagementService implements ManageShiftUseCase {
         Long companyId = currentUserPort.getCurrentCompanyId();
         Long userId = currentUserPort.getCurrentUserId();
 
-        // RN-TUR-02: Un solo turno abierto por usuario y sucursal
-        if (shiftRepository.findOpenByCompanyAndUser(companyId, userId).isPresent()) {
+        // RN-TUR-02: Un solo turno abierto por sucursal
+        if (shiftRepository.findOpenByCompany(companyId).isPresent()) {
             throw new ConflictException(
                     "TUR_ALREADY_OPEN",
-                    "Ya tenés un turno ABIERTO en esta sucursal. Debés cerrarlo antes de abrir uno nuevo."
+                    "Ya existe un turno ABIERTO en esta sucursal. Debés cerrarlo o hacer relevo rápido antes de abrir uno nuevo."
             );
         }
 
@@ -119,7 +123,7 @@ public class ShiftManagementService implements ManageShiftUseCase {
         Long companyId = currentUserPort.getCurrentCompanyId();
         Long userId = currentUserPort.getCurrentUserId();
 
-        Shift openShift = shiftRepository.findOpenByCompanyAndUser(companyId, userId)
+        Shift openShift = shiftRepository.findOpenByCompany(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "TUR_NO_OPEN_SHIFT",
                         "No hay un turno ABIERTO para cerrar"
@@ -150,7 +154,11 @@ public class ShiftManagementService implements ManageShiftUseCase {
                 openShift.id(),
                 openShift.companyId(),
                 openShift.userId(),
+                openShift.empleadoId(),
                 openShift.tipoTurnoConfigId(),
+                openShift.jornadaId(),
+                openShift.turnoAnteriorId(),
+                openShift.saldoHeredado(),
                 openShift.fechaApertura(),
                 Instant.now(),
                 Shift.ShiftStatus.CERRADO,
@@ -163,16 +171,20 @@ public class ShiftManagementService implements ManageShiftUseCase {
     @Override
     public Optional<ActiveShiftView> getCurrentShift() {
         Long companyId = currentUserPort.getCurrentCompanyId();
-        Long userId = currentUserPort.getCurrentUserId();
         Instant now = Instant.now();
 
-        return shiftRepository.findOpenByCompanyAndUser(companyId, userId)
+        return shiftRepository.findOpenByCompany(companyId)
                 .map(shift -> {
                     var cashSession = shiftTreasuryPort.findByTurnoId(shift.id()).orElse(null);
                     String tipoNombre = configLookupPort.findDetailNameById(shift.tipoTurnoConfigId()).orElse("Turno");
+                    String operatorName = shift.empleadoId() != null
+                            ? employeeRepository.findNamesByIds(Set.of(shift.empleadoId()))
+                                    .getOrDefault(shift.empleadoId(), "Empleado #" + shift.empleadoId())
+                            : userRepositoryPort.findNamesByIds(Set.of(shift.userId()))
+                                    .getOrDefault(shift.userId(), currentUserPort.getCurrentNombre());
                     return new ActiveShiftView(
                             shift,
-                            currentUserPort.getCurrentNombre(),
+                            operatorName,
                             tipoNombre,
                             shift.formatElapsedHours(now),
                             cashSession
@@ -181,32 +193,97 @@ public class ShiftManagementService implements ManageShiftUseCase {
     }
 
     @Override
-    public PagedShiftHistory getHistory(int page, int size) {
+    public PagedShiftHistory getHistory(ShiftSearchFilter filter, int page, int size) {
         Long companyId = currentUserPort.getCurrentCompanyId();
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
+        ShiftSearchFilter f = filter != null ? filter : ShiftSearchFilter.empty();
 
-        var paged = shiftRepository.findHistoryByCompany(companyId, safePage, safeSize);
-        Set<Long> userIds = paged.items().stream().map(Shift::userId).collect(Collectors.toSet());
+        List<Shift> pageShifts;
+        long totalElements;
+        int totalPages;
+        Map<Long, ShiftTreasuryPort.CashSessionSnapshot> cashSessionCache = new java.util.HashMap<>();
+
+        if (f.isEmpty()) {
+            var paged = shiftRepository.findHistoryByCompany(companyId, safePage, safeSize);
+            pageShifts = paged.items();
+            totalElements = paged.totalElements();
+            totalPages = paged.totalPages();
+        } else {
+            String normalizedEstado = (f.estado() == null || f.estado().isBlank() || "TODOS".equalsIgnoreCase(f.estado().trim())
+                    || "TODAS".equalsIgnoreCase(f.estado().trim()))
+                    ? null
+                    : f.estado().trim().toUpperCase();
+            boolean applyDates = f.jornadaId() == null && f.turnoId() == null;
+
+            List<Shift> filtered = new ArrayList<>();
+            for (Shift s : shiftRepository.findAllByCompanyIdOrderByFechaAperturaDesc(companyId)) {
+                if (f.jornadaId() != null && !f.jornadaId().equals(s.jornadaId())) {
+                    continue;
+                }
+                if (f.turnoId() != null && !f.turnoId().equals(s.id())) {
+                    continue;
+                }
+                if (normalizedEstado != null && !normalizedEstado.equalsIgnoreCase(s.estado().name())) {
+                    continue;
+                }
+                if (f.empleadoId() != null && !f.empleadoId().equals(s.empleadoId())) {
+                    continue;
+                }
+                if (applyDates) {
+                    if (f.desde() != null && s.fechaApertura().isBefore(f.desde())) {
+                        continue;
+                    }
+                    if (f.hasta() != null && s.fechaApertura().isAfter(f.hasta())) {
+                        continue;
+                    }
+                }
+                if (Boolean.TRUE.equals(f.soloConDiferencia())) {
+                    var cs = shiftTreasuryPort.findByTurnoId(s.id()).orElse(null);
+                    cashSessionCache.put(s.id(), cs);
+                    if (cs == null || cs.diferencia() == null || cs.diferencia().compareTo(BigDecimal.ZERO) == 0) {
+                        continue;
+                    }
+                }
+                filtered.add(s);
+            }
+
+            totalElements = filtered.size();
+            totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / safeSize);
+            int fromIndex = safePage * safeSize;
+            int toIndex = Math.min(fromIndex + safeSize, filtered.size());
+            pageShifts = fromIndex >= filtered.size() ? List.of() : filtered.subList(fromIndex, toIndex);
+        }
+
+        Set<Long> employeeIds = pageShifts.stream()
+                .map(Shift::empleadoId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> employeeNames = employeeRepository.findNamesByIds(employeeIds);
+        Set<Long> userIds = pageShifts.stream().map(Shift::userId).collect(Collectors.toSet());
         Map<Long, String> userNames = userRepositoryPort.findNamesByIds(userIds);
         Instant now = Instant.now();
 
-        List<ShiftHistoryItemView> views = paged.items().stream()
+        List<ShiftHistoryItemView> views = pageShifts.stream()
                 .map(shift -> new ShiftHistoryItemView(
                         shift,
-                        userNames.getOrDefault(shift.userId(), "Usuario #" + shift.userId()),
+                        shift.empleadoId() != null && employeeNames.containsKey(shift.empleadoId())
+                                ? employeeNames.get(shift.empleadoId())
+                                : userNames.getOrDefault(shift.userId(), "Usuario #" + shift.userId()),
                         configLookupPort.findDetailNameById(shift.tipoTurnoConfigId()).orElse("Turno"),
                         shift.formatElapsedHours(now),
-                        shiftTreasuryPort.findByTurnoId(shift.id()).orElse(null)
+                        cashSessionCache.containsKey(shift.id())
+                                ? cashSessionCache.get(shift.id())
+                                : shiftTreasuryPort.findByTurnoId(shift.id()).orElse(null)
                 ))
                 .toList();
 
         return new PagedShiftHistory(
                 views,
-                paged.page(),
-                paged.size(),
-                paged.totalElements(),
-                paged.totalPages()
+                safePage,
+                safeSize,
+                totalElements,
+                totalPages
         );
     }
 

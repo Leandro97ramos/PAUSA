@@ -1,69 +1,190 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
   Package,
+  PackagePlus,
   Pencil,
   Percent,
   Plus,
-  Search,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useSuppliersQuery } from '../../contacts/hooks/useContacts';
 import { ProductThumbnail } from '../../pos/components/ProductThumbnail';
 import { BulkPriceUpdateModal } from '../components/BulkPriceUpdateModal';
 import { ImportCsvModal } from '../components/ImportCsvModal';
+import { InventoryFilterBar } from '../components/InventoryFilterBar';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { StockAlerts } from '../components/StockAlerts';
-import { useInventoryList, useDeactivateProduct } from '../hooks/useInventory';
-import type { ProductItem, StockStatus } from '../types/inventory.types';
+import { StockRestockModal, type RestockInitialItem } from '../components/StockRestockModal';
+import { SupplierOrderModal } from '../components/SupplierOrderModal';
+import { useInventoryList, useDeactivateProduct, useReactivateProduct } from '../hooks/useInventory';
+import type { ProductItem, RestockProductsResponse } from '../types/inventory.types';
+import {
+  countActiveAdvancedFilters,
+  DEFAULT_ADVANCED_FILTERS,
+  extractUniqueLocations,
+  isCriticalStock,
+  isOutOfStock,
+  matchesAdvancedFilters,
+  matchesProductSearch,
+  resolveStockStatus,
+  sortInventoryItems,
+  type InventoryAdvancedFilters,
+  type StockFilter,
+} from '../utils/inventoryFilters';
 
-type StockFilter = 'TODOS' | 'CRITICOS' | 'SIN_STOCK';
-
-function isCriticalStock(item: ProductItem): boolean {
-  return (
-    item.stock_minimo != null &&
-    item.stock_minimo > 0 &&
-    item.stock_actual <= item.stock_minimo
-  );
-}
-
-function isOutOfStock(item: ProductItem): boolean {
-  return item.stock_actual <= 0;
-}
-
-function resolveStockStatus(item: ProductItem): StockStatus {
-  if (isOutOfStock(item)) return 'SIN_STOCK';
-  if (isCriticalStock(item)) return 'CRITICO';
-  return 'NORMAL';
-}
+const SEARCH_DEBOUNCE_MS = 200;
 
 export function InventoryPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<StockFilter>('TODOS');
   const [includeHidden, setIncludeHidden] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState<InventoryAdvancedFilters>(
+    DEFAULT_ADVANCED_FILTERS
+  );
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [drawerProduct, setDrawerProduct] = useState<ProductItem | null | undefined>(undefined);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showImportCsvModal, setShowImportCsvModal] = useState(false);
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [restockModalState, setRestockModalState] = useState<{
+    open: boolean;
+    proveedorId: number | null;
+    items: RestockInitialItem[];
+  }>({ open: false, proveedorId: null, items: [] });
+  const [restockBanner, setRestockBanner] = useState<RestockProductsResponse | null>(null);
 
-  const { data, isLoading, isError, error } = useInventoryList(search, false, includeHidden);
-  const deactivateProduct = useDeactivateProduct();
+  // Debounce corto para evitar saturar el backend mientras se escribe
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === '') {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const items = data?.items ?? [];
-  const filteredItems = items.filter((item) => {
-    if (stockFilter === 'CRITICOS') return isCriticalStock(item);
-    if (stockFilter === 'SIN_STOCK') return isOutOfStock(item);
-    return true;
-  });
-  const selectedProducts = filteredItems.filter((item) => selectedIds.includes(item.id));
-  const valorizacionTotalStock = items.reduce(
-    (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
-    0
+  const { data: categoriesCatalogue } = useCatalogue('CATEGORIAS', false);
+  const { data: brandsCatalogue } = useCatalogue('MARCAS', false);
+  const { data: suppliers = [] } = useSuppliersQuery();
+
+  const categories = useMemo(
+    () => categoriesCatalogue?.items ?? [],
+    [categoriesCatalogue]
   );
-  const cantidadCriticos = items.filter(isCriticalStock).length;
-  const cantidadSinStock = items.filter(isOutOfStock).length;
+  const brands = useMemo(() => brandsCatalogue?.items ?? [], [brandsCatalogue]);
+  const brandNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const brand of brands) {
+      map.set(brand.id, brand.nombre);
+    }
+    return map;
+  }, [brands]);
+
+  const { data, isLoading, isError, error } = useInventoryList(
+    debouncedSearch,
+    false,
+    includeHidden,
+    {
+      categoriaId: advancedFilters.categoriaId,
+      marcaId: advancedFilters.marcaId,
+    }
+  );
+  const deactivateProduct = useDeactivateProduct();
+  const reactivateProduct = useReactivateProduct();
+
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const totalBackendElements = data?.totalElements ?? items.length;
+
+  const locations = useMemo(
+    () => extractUniqueLocations(items, advancedFilters.ubicacion),
+    [items, advancedFilters.ubicacion]
+  );
+
+  // Mientras el debounce alcanza la búsqueda actual, filtramos en cliente para respuesta inmediata
+  const searchActiveMismatch = search.trim() !== debouncedSearch;
+
+  const baseFilteredItems = useMemo(
+    () =>
+      items.filter((item) => {
+        if (searchActiveMismatch && !matchesProductSearch(item, search, brandNameById)) {
+          return false;
+        }
+        return matchesAdvancedFilters(item, advancedFilters);
+      }),
+    [items, searchActiveMismatch, search, brandNameById, advancedFilters]
+  );
+
+  const cantidadTodos = baseFilteredItems.length;
+  const cantidadCriticos = useMemo(
+    () => baseFilteredItems.filter(isCriticalStock).length,
+    [baseFilteredItems]
+  );
+  const cantidadSinStock = useMemo(
+    () => baseFilteredItems.filter(isOutOfStock).length,
+    [baseFilteredItems]
+  );
+  const cantidadParaPedir = useMemo(
+    () =>
+      items.filter((item) => item.visible && (isOutOfStock(item) || isCriticalStock(item))).length,
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    const byStock = baseFilteredItems.filter((item) => {
+      if (stockFilter === 'CRITICOS') return isCriticalStock(item);
+      if (stockFilter === 'SIN_STOCK') return isOutOfStock(item);
+      return true;
+    });
+    return sortInventoryItems(byStock, advancedFilters.sortBy);
+  }, [baseFilteredItems, stockFilter, advancedFilters.sortBy]);
+
+  const selectedProducts = filteredItems.filter((item) => selectedIds.includes(item.id));
+  const valorizacionTotalVisible = useMemo(
+    () =>
+      items.reduce(
+        (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
+        0
+      ),
+    [items]
+  );
+  const valorizacionFiltrada = useMemo(
+    () =>
+      filteredItems.reduce(
+        (acc, item) => acc + item.precio_costo * Math.max(0, item.stock_actual),
+        0
+      ),
+    [filteredItems]
+  );
+
+  const activeAdvancedCount = countActiveAdvancedFilters(advancedFilters);
+  const isResultFiltered =
+    search.trim() !== '' ||
+    stockFilter !== 'TODOS' ||
+    includeHidden ||
+    activeAdvancedCount > 0;
+  const isKpiFiltered =
+    search.trim() !== '' || stockFilter !== 'TODOS' || activeAdvancedCount > 0;
   const showSuggestedColumn = stockFilter !== 'TODOS';
+
+  const handleClearAllFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setStockFilter('TODOS');
+    setIncludeHidden(false);
+    setAdvancedFilters(DEFAULT_ADVANCED_FILTERS);
+    setSelectedIds([]);
+  };
 
   const toggleSelection = (id: number) => {
     setSelectedIds((prev) =>
@@ -80,13 +201,13 @@ export function InventoryPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <Package className="h-6 w-6 text-emerald-700" />
-            <h1 className="text-2xl font-bold text-slate-900">Inventario y Precios</h1>
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+    <div className="min-w-0 space-y-5">
+      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <Package className="h-6 w-6 shrink-0 text-emerald-700" />
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Inventario y Precios</h1>
+            <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+S
             </span>
           </div>
@@ -98,111 +219,150 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowImportCsvModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={() => setShowOrderModal(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
           >
-            <Upload className="h-4 w-4" />
+            <ClipboardList className="h-4 w-4 shrink-0" />
+            Armar Pedido
+            {cantidadParaPedir > 0 && (
+              <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                {cantidadParaPedir}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setRestockModalState({ open: true, proveedorId: null, items: [] })
+            }
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            <PackagePlus className="h-4 w-4 shrink-0" />
+            + Ingreso de Mercadería
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowImportCsvModal(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-4 w-4 shrink-0" />
             Importar CSV
           </button>
           <button
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setShowBulkModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
-            <Percent className="h-4 w-4" />
+            <Percent className="h-4 w-4 shrink-0" />
             Aumento Masivo ({selectedIds.length})
           </button>
           <button
             type="button"
             onClick={() => setDrawerProduct(null)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             Nuevo Producto
           </button>
         </div>
       </header>
 
-      {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
-          <p className="mt-1 text-xl font-bold text-slate-900">
-            {formatCurrencyARS(valorizacionTotalStock)}
-          </p>
+      {restockBanner && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              Ingreso registrado: <strong>{restockBanner.productos_actualizados}</strong> producto(s),{' '}
+              <strong>{restockBanner.total_unidades_ingresadas}</strong> unidades por un total estimado de{' '}
+              <strong>{formatCurrencyARS(restockBanner.monto_total_estimado)}</strong>.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRestockBanner(null)}
+            className="text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            Ocultar
+          </button>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
-          <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
-          <p className="mt-1 text-xl font-bold text-amber-900">
+      )}
+
+      {/* KPIs */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                Según filtros
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+            {formatCurrencyARS(isKpiFiltered ? valorizacionFiltrada : valorizacionTotalVisible)}
+          </p>
+          {isKpiFiltered && (
+            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+              Total listado visible: {formatCurrencyARS(valorizacionTotalVisible)}
+            </p>
+          )}
+        </div>
+        <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                Según filtros
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xl font-bold tabular-nums text-amber-900">
             {cantidadCriticos} artículos
           </p>
         </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
-          <span className="text-xs font-medium text-rose-800">Sin Stock</span>
-          <p className="mt-1 text-xl font-bold text-rose-900">
+        <div className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-rose-800">Sin Stock</span>
+            {isKpiFiltered && (
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                Según filtros
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xl font-bold tabular-nums text-rose-900">
             {cantidadSinStock} artículos
           </p>
         </div>
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por código EAN o nombre..."
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por stock">
-          <button
-            type="button"
-            onClick={() => setStockFilter('TODOS')}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'TODOS'
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Todos ({items.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStockFilter('CRITICOS')}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'CRITICOS'
-                ? 'border-amber-500 bg-amber-100 text-amber-900'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50'
-            }`}
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Críticos ({cantidadCriticos})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStockFilter('SIN_STOCK')}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-              stockFilter === 'SIN_STOCK'
-                ? 'border-rose-500 bg-rose-100 text-rose-900'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-rose-50'
-            }`}
-          >
-            Sin stock ({cantidadSinStock})
-          </button>
-        </div>
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input
-            type="checkbox"
-            checked={includeHidden}
-            onChange={(e) => setIncludeHidden(e.target.checked)}
-          />
-          Mostrar ocultos
-        </label>
-      </div>
+      <InventoryFilterBar
+        search={search}
+        onSearchChange={setSearch}
+        stockFilter={stockFilter}
+        onStockFilterChange={setStockFilter}
+        includeHidden={includeHidden}
+        onIncludeHiddenChange={setIncludeHidden}
+        advancedFilters={advancedFilters}
+        onAdvancedFiltersChange={setAdvancedFilters}
+        isExpanded={filtersExpanded}
+        onToggleExpanded={() => setFiltersExpanded((prev) => !prev)}
+        onClearAll={handleClearAllFilters}
+        hasAnyActiveFilter={isResultFiltered}
+        categories={categories}
+        brands={brands}
+        suppliers={suppliers}
+        locations={locations}
+        counts={{
+          todos: cantidadTodos,
+          criticos: cantidadCriticos,
+          sinStock: cantidadSinStock,
+          shown: filteredItems.length,
+          total: totalBackendElements,
+          loaded: items.length,
+        }}
+      />
 
       {/* Tabla */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -219,25 +379,25 @@ export function InventoryPage() {
               : 'No hay productos para el filtro seleccionado.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="min-w-[780px] w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="p-3">
+                  <th className="whitespace-nowrap p-3">
                     <input
                       type="checkbox"
                       checked={selectedIds.length === filteredItems.length && filteredItems.length > 0}
                       onChange={toggleAll}
                     />
                   </th>
-                  <th className="p-3">EAN / Producto</th>
-                  <th className="p-3">Costo</th>
-                  <th className="p-3">Lista 1</th>
-                  <th className="p-3">Stock</th>
-                  <th className="p-3">Estado</th>
-                  {showSuggestedColumn && <th className="p-3">Sugerido a pedir</th>}
-                  <th className="p-3">Antig. Precio</th>
-                  <th className="p-3 text-right">Acciones</th>
+                  <th className="whitespace-nowrap p-3">EAN / Producto</th>
+                  <th className="whitespace-nowrap p-3">Costo</th>
+                  <th className="whitespace-nowrap p-3">Lista 1</th>
+                  <th className="whitespace-nowrap p-3">Stock</th>
+                  <th className="whitespace-nowrap p-3">Estado</th>
+                  {showSuggestedColumn && <th className="whitespace-nowrap p-3">Sugerido a pedir</th>}
+                  <th className="whitespace-nowrap p-3">Antig. Precio</th>
+                  <th className="whitespace-nowrap p-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -249,37 +409,37 @@ export function InventoryPage() {
                     key={item.id}
                     className={`hover:bg-slate-50 ${!item.visible ? 'opacity-50' : ''}`}
                   >
-                    <td className="p-3">
+                    <td className="whitespace-nowrap p-3">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(item.id)}
                         onChange={() => toggleSelection(item.id)}
                       />
                     </td>
-                    <td className="p-3">
+                    <td className="min-w-[200px] max-w-[280px] p-3">
                       <button
                         type="button"
                         onClick={() => setDrawerProduct(item)}
-                        className="flex items-center gap-3 text-left hover:underline"
+                        className="flex min-w-0 items-center gap-3 text-left hover:underline"
                       >
                         <ProductThumbnail
                           src={item.imagen_url}
                           alt={item.nombre}
-                          className="h-10 w-10"
+                          className="h-10 w-10 shrink-0"
                           iconClassName="h-5 w-5"
                         />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{item.nombre}</p>
-                          <p className="font-mono text-xs text-slate-500">{item.codigo_barras}</p>
+                          <p className="line-clamp-2 font-semibold text-slate-900">{item.nombre}</p>
+                          <p className="truncate font-mono text-xs text-slate-500">{item.codigo_barras}</p>
                         </div>
                       </button>
                     </td>
-                    <td className="p-3 text-slate-600">{formatCurrencyARS(item.precio_costo)}</td>
-                    <td className="p-3 font-bold text-slate-900">
+                    <td className="whitespace-nowrap p-3 tabular-nums text-slate-600">{formatCurrencyARS(item.precio_costo)}</td>
+                    <td className="whitespace-nowrap p-3 font-bold tabular-nums text-slate-900">
                       {formatCurrencyARS(item.precio_lista_1)}
                     </td>
-                    <td className="p-3 font-semibold text-slate-800">{item.stock_actual}</td>
-                    <td className="p-3">
+                    <td className="whitespace-nowrap p-3 font-semibold tabular-nums text-slate-800">{item.stock_actual}</td>
+                    <td className="whitespace-nowrap p-3">
                       <StockAlerts
                         status={resolveStockStatus(item)}
                         stockActual={item.stock_actual}
@@ -287,14 +447,14 @@ export function InventoryPage() {
                       />
                     </td>
                     {showSuggestedColumn && (
-                      <td className="p-3 text-xs font-semibold text-slate-700">
+                      <td className="whitespace-nowrap p-3 text-xs font-semibold tabular-nums text-slate-700">
                         {suggestedQty !== null ? `${suggestedQty} u.` : '—'}
                       </td>
                     )}
-                    <td className="p-3 text-xs text-slate-600">
+                    <td className="whitespace-nowrap p-3 text-xs tabular-nums text-slate-600">
                       {item.dias_desde_cambio_precio} días
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="whitespace-nowrap p-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1">
                         <button
                           type="button"
@@ -305,28 +465,45 @@ export function InventoryPage() {
                           <Pencil className="h-3.5 w-3.5 text-slate-600" />
                           Editar
                         </button>
-                        <button
-                          type="button"
-                          disabled={!item.visible || deactivateProduct.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `¿Querés eliminar (dar de baja lógica) el producto "${item.nombre}"? No se borrarán sus ventas históricas.`
-                              )
-                            ) {
-                              deactivateProduct.mutate(item.id);
-                            }
-                          }}
-                          title={
-                            item.visible
-                              ? 'Eliminar (baja lógica, visible = false)'
-                              : 'Producto eliminado (oculto)'
-                          }
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                          Eliminar
-                        </button>
+                        {item.visible ? (
+                          <button
+                            type="button"
+                            disabled={deactivateProduct.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Querés eliminar (dar de baja lógica) el producto "${item.nombre}"? No se borrarán sus ventas históricas.`
+                                )
+                              ) {
+                                deactivateProduct.mutate(item.id);
+                              }
+                            }}
+                            title="Eliminar (baja lógica, visible = false)"
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                            Eliminar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={reactivateProduct.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `¿Querés reactivar el producto "${item.nombre}" para que vuelva a estar visible?`
+                                )
+                              ) {
+                                reactivateProduct.mutate(item.id);
+                              }
+                            }}
+                            title="Reactivar producto (visible = true)"
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 text-emerald-600" />
+                            Reactivar
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -354,6 +531,25 @@ export function InventoryPage() {
 
       {showImportCsvModal && (
         <ImportCsvModal onClose={() => setShowImportCsvModal(false)} />
+      )}
+
+      {showOrderModal && (
+        <SupplierOrderModal
+          suppliers={suppliers}
+          onClose={() => setShowOrderModal(false)}
+        />
+      )}
+
+      {restockModalState.open && (
+        <StockRestockModal
+          suppliers={suppliers}
+          initialProveedorId={restockModalState.proveedorId}
+          initialItems={restockModalState.items}
+          onClose={() =>
+            setRestockModalState({ open: false, proveedorId: null, items: [] })
+          }
+          onSuccess={(summary) => setRestockBanner(summary)}
+        />
       )}
     </div>
   );

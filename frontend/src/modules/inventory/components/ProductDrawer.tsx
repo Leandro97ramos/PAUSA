@@ -1,12 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp, History, X } from 'lucide-react';
-import { DynamicSelect } from '../../../shared/components/DynamicSelect';
+import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { useSuppliersQuery } from '../../contacts/hooks/useContacts';
+import { CreatableConfigSelect } from '../../settings/components/CreatableConfigSelect';
 import type { ConfigItem } from '../../settings/types/config.types';
 import {
+  extractRoundingRuleFromItem,
+  ROUNDING_DIRECTION_LABELS,
+} from '../../settings/utils/configAttributes';
+import {
   computeClientMarginFromFinalPrice,
-  computeClientPreviewPrice,
+  computeClientPreviewPriceByMultiple,
   useCreateProduct,
   usePriceHistory,
   useUpdateProduct,
@@ -40,8 +45,53 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
   const [ivaId, setIvaId] = useState<number | null>(product?.iva_config_id ?? null);
 
   const [precioCosto, setPrecioCosto] = useState(String(product?.precio_costo ?? 0));
-  const [roundingDir, setRoundingDir] = useState<RoundingDirection>('ARRIBA');
-  const [roundingUnit, setRoundingUnit] = useState<RoundingUnit>('DECENA');
+  const [selectedRoundingCode, setSelectedRoundingCode] = useState<string>('ARRIBA_DECENA');
+
+  const { data: ivaCatalogue, isLoading: loadingIva } = useCatalogue('ALICUOTAS_IVA', false);
+  const activeIvaItems = useMemo(() => ivaCatalogue?.items ?? [], [ivaCatalogue]);
+  const isMissingActiveIva =
+    ivaId !== null && !loadingIva && !activeIvaItems.some((item) => item.id === ivaId);
+  const { data: allIvaCatalogue } = useCatalogue('ALICUOTAS_IVA', true, isMissingActiveIva);
+  const legacyIvaItem = useMemo(
+    () =>
+      isMissingActiveIva
+        ? (allIvaCatalogue?.items ?? []).find((item) => item.id === ivaId) ?? null
+        : null,
+    [isMissingActiveIva, allIvaCatalogue, ivaId]
+  );
+
+  const selectedIvaItem = useMemo(
+    () => activeIvaItems.find((item) => item.id === ivaId) ?? legacyIvaItem,
+    [activeIvaItems, ivaId, legacyIvaItem]
+  );
+  const selectedIvaPercentage = useMemo(() => {
+    const raw = selectedIvaItem?.atributos?.porcentaje;
+    if (raw == null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }, [selectedIvaItem]);
+
+  const { data: roundingCatalogue, isLoading: loadingRounding } = useCatalogue(
+    'UNIDADES_REDONDEO',
+    false
+  );
+  const roundingItems = useMemo(() => roundingCatalogue?.items ?? [], [roundingCatalogue]);
+
+  const activeRoundingRule = useMemo((): {
+    codigo: string;
+    direccion: RoundingDirection;
+    multiplo: number;
+  } => {
+    const found = roundingItems.find((item) => item.codigo === selectedRoundingCode);
+    if (found) {
+      const parsed = extractRoundingRuleFromItem(found);
+      return { codigo: found.codigo, ...parsed };
+    }
+    if (selectedRoundingCode === 'NINGUNO') {
+      return { codigo: 'NINGUNO', direccion: 'NINGUNO', multiplo: 1 };
+    }
+    return { codigo: selectedRoundingCode, direccion: 'ARRIBA', multiplo: 10 };
+  }, [roundingItems, selectedRoundingCode]);
 
   const initialMargins = [1, 2, 3, 4, 5].map((nro) => {
     const found = product?.listas_precios.find((l) => l.nro_lista === nro);
@@ -149,6 +199,15 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       if (typeof suggestedMargin === 'number') {
         handleMarginChange(0, String(suggestedMargin));
       }
+      const ivaDefault = item.atributos['iva_default'];
+      if (ivaDefault != null && ivaId === null) {
+        const matchedIva = activeIvaItems.find(
+          (iva) => Number(iva.atributos?.porcentaje) === Number(ivaDefault)
+        );
+        if (matchedIva) {
+          setIvaId(matchedIva.id);
+        }
+      }
     }
   };
 
@@ -201,7 +260,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       });
 
     const identidad = {
-      codigo_barras: codigoBarras.trim(),
+      codigo_barras: codigoBarras.trim() || undefined,
       nombre: nombre.trim(),
       descripcion: descripcion.trim() || undefined,
       marca_config_id: marcaId,
@@ -209,12 +268,22 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       unidad_config_id: unidadId,
       imagen_url: imagenUrl.trim() || undefined,
     };
+    const mappedClassicUnit: RoundingUnit | undefined =
+      activeRoundingRule.direccion === 'NINGUNO'
+        ? 'NINGUNA'
+        : activeRoundingRule.multiplo === 10
+          ? 'DECENA'
+          : activeRoundingRule.multiplo === 100
+            ? 'CENTENA'
+            : undefined;
     const finanzas = {
       precio_costo: costoNum,
       iva_config_id: ivaId,
       redondeo: {
-        direccion: roundingDir,
-        unidad: roundingDir === 'NINGUNO' ? ('NINGUNA' as RoundingUnit) : roundingUnit,
+        direccion: activeRoundingRule.direccion,
+        unidad: mappedClassicUnit,
+        multiplo: activeRoundingRule.multiplo,
+        codigo: activeRoundingRule.codigo,
       },
       listas_precios: listasPrecios,
     };
@@ -252,11 +321,11 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
   };
 
   const costoNum = Number(precioCosto) || 0;
-  const lista1Computed = computeClientPreviewPrice(
+  const lista1Computed = computeClientPreviewPriceByMultiple(
     costoNum,
     Number(margins[0]) || 0,
-    roundingDir,
-    roundingUnit
+    activeRoundingRule.direccion,
+    activeRoundingRule.multiplo
   );
   const lista1DisplayValue = isManualFinalPrice[0]
     ? manualFinalPrices[0]
@@ -264,10 +333,10 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50">
-      <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
+      <div className="flex h-[100dvh] w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-slate-900">
               {isEditing ? `Editar: ${product?.nombre}` : 'Nuevo Producto'}
             </h2>
             {isEditing && (
@@ -277,14 +346,14 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {isEditing && (
-          <div className="flex border-b border-slate-200 px-6">
+          <div className="flex shrink-0 overflow-x-auto border-b border-slate-200 px-4 sm:px-6">
             <button
               type="button"
               onClick={() => setTab('general')}
@@ -312,7 +381,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
         )}
 
         {tab === 'history' ? (
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
             {history.length === 0 ? (
               <p className="text-sm text-slate-500">Sin cambios de precio registrados aún.</p>
             ) : (
@@ -342,8 +411,8 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
               {error && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   {error}
@@ -358,15 +427,20 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Código de Barras (EAN) *
+                      Código de Barras (EAN){isEditing ? '' : ' (opcional)'}
                     </label>
                     <input
                       type="text"
-                      required
                       value={codigoBarras}
                       onChange={(e) => setCodigoBarras(e.target.value)}
+                      placeholder={isEditing ? undefined : 'Ej: 7790895000997 o vacío'}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                     />
+                    {!isEditing && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Opcional: si lo dejás vacío se genera un código interno automático para este kiosco.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Nombre *</label>
@@ -381,15 +455,17 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <DynamicSelect
+                  <CreatableConfigSelect
                     headerCode="MARCAS"
+                    valueMode="id"
                     label="Marca"
                     value={marcaId}
                     onChange={(id) => setMarcaId(id)}
                     required
                   />
-                  <DynamicSelect
+                  <CreatableConfigSelect
                     headerCode="CATEGORIAS"
+                    valueMode="id"
                     label="Categoría"
                     value={categoriaId}
                     onChange={handleCategoryChange}
@@ -398,8 +474,9 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <DynamicSelect
+                  <CreatableConfigSelect
                     headerCode="UNIDADES_MEDIDA"
+                    valueMode="id"
                     label="Unidad de Medida"
                     value={unidadId}
                     onChange={(id) => setUnidadId(id)}
@@ -440,41 +517,75 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
-                  <DynamicSelect
-                    headerCode="ALICUOTAS_IVA"
-                    label="Alícuota IVA (informativo)"
-                    value={ivaId}
-                    onChange={(id) => setIvaId(id)}
-                    allowQuickAdd={false}
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Alícuota IVA (informativo)
+                    </label>
+                    <select
+                      value={ivaId ?? ''}
+                      disabled={loadingIva}
+                      onChange={(e) => setIvaId(e.target.value ? Number(e.target.value) : null)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+                    >
+                      <option value="">
+                        {loadingIva ? 'Cargando alícuotas...' : 'Sin especificar'}
+                      </option>
+                      {legacyIvaItem && (
+                        <option value={legacyIvaItem.id}>
+                          {legacyIvaItem.nombre}
+                          {legacyIvaItem.atributos?.porcentaje != null
+                            ? ` (${legacyIvaItem.atributos.porcentaje}%)`
+                            : ''}{' '}
+                          — oculta
+                        </option>
+                      )}
+                      {activeIvaItems.map((iva) => (
+                        <option key={iva.id} value={iva.id}>
+                          {iva.nombre}
+                          {iva.atributos?.porcentaje != null
+                            ? ` (${iva.atributos.porcentaje}%)`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedIvaPercentage !== null && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Alícuota seleccionada: <strong>{selectedIvaPercentage}%</strong> (costo ya
+                        incluye IVA)
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">Redondeo</label>
-                    <select
-                      value={roundingDir}
-                      onChange={(e) => setRoundingDir(e.target.value as RoundingDirection)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="ARRIBA">Hacia Arriba</option>
-                      <option value="ABAJO">Hacia Abajo</option>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Unidad de Redondeo
+                  </label>
+                  <select
+                    value={selectedRoundingCode}
+                    disabled={loadingRounding}
+                    onChange={(e) => setSelectedRoundingCode(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none disabled:bg-slate-100"
+                  >
+                    {loadingRounding ? (
+                      <option value={selectedRoundingCode}>Cargando reglas de redondeo...</option>
+                    ) : roundingItems.length === 0 ? (
                       <option value="NINGUNO">Sin Redondeo</option>
-                    </select>
-                  </div>
-                  {roundingDir !== 'NINGUNO' && (
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">Unidad</label>
-                      <select
-                        value={roundingUnit}
-                        onChange={(e) => setRoundingUnit(e.target.value as RoundingUnit)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      >
-                        <option value="DECENA">Decena ($10)</option>
-                        <option value="CENTENA">Centena ($100)</option>
-                      </select>
-                    </div>
-                  )}
+                    ) : (
+                      roundingItems.map((rule) => {
+                        const parsed = extractRoundingRuleFromItem(rule);
+                        const detail =
+                          parsed.direccion === 'NINGUNO'
+                            ? 'sin redondeo'
+                            : `${ROUNDING_DIRECTION_LABELS[parsed.direccion]} · $${parsed.multiplo}`;
+                        return (
+                          <option key={rule.id} value={rule.codigo}>
+                            {rule.nombre} ({detail})
+                          </option>
+                        );
+                      })
+                    )}
+                  </select>
                 </div>
 
                 {priceZeroCostWarning && (
@@ -543,11 +654,11 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       const m = margins[idx];
                       const computed =
                         m.trim() !== ''
-                          ? computeClientPreviewPrice(
+                          ? computeClientPreviewPriceByMultiple(
                               costoNum,
                               Number(m) || 0,
-                              roundingDir,
-                              roundingUnit
+                              activeRoundingRule.direccion,
+                              activeRoundingRule.multiplo
                             )
                           : null;
                       const displayFinal = isManualFinalPrice[idx]
@@ -657,17 +768,14 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      Ubicación (ej. Heladera 1)
-                    </label>
-                    <input
-                      type="text"
-                      value={ubicacion}
-                      onChange={(e) => setUbicacion(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
+                  <CreatableConfigSelect
+                    headerCode="UBICACIONES"
+                    valueMode="name"
+                    label="Ubicación"
+                    value={ubicacion || null}
+                    onChange={(val) => setUbicacion(val ?? '')}
+                    placeholder="Sin ubicación asignada"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Descripción</label>
@@ -681,7 +789,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
               </section>
             </div>
 
-            <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-3.5">
               <button
                 type="button"
                 onClick={onClose}
