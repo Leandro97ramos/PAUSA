@@ -1,5 +1,6 @@
 package com.pausa.api.sales.infrastructure.adapter.in.web;
 
+import com.pausa.api.sales.domain.exception.SaleValidationException;
 import com.pausa.api.sales.domain.model.*;
 import com.pausa.api.sales.domain.port.in.ProcessSaleUseCase;
 import com.pausa.api.sales.domain.port.in.ReconcileQuickSaleUseCase;
@@ -13,6 +14,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -179,26 +184,37 @@ public class SaleController {
     public record SaleResponse(
             Long id,
             Long turno_id,
+            Long jornada_id,
             Long user_id,
+            Long empleado_id,
+            String empleado_nombre,
             Long cliente_id,
+            String cliente_nombre,
             String nro_comprobante,
             BigDecimal total,
             String estado,
             Instant fecha,
+            boolean tiene_f10,
             List<SaleItemResponse> items,
             List<SalePaymentResponse> pagos,
             List<SaleReturnResponse> devoluciones
     ) {
         static SaleResponse from(Sale s, List<SaleReturn> devoluciones, Map<Long, BigDecimal> returnedMap) {
+            boolean tieneF10 = s.items().stream().anyMatch(SaleItem::esRapido);
             return new SaleResponse(
                     s.id(),
                     s.turnoId(),
+                    s.jornadaId(),
                     s.userId(),
+                    s.empleadoId(),
+                    s.empleadoNombre(),
                     s.clienteId(),
+                    s.clienteNombre(),
                     s.nroComprobante(),
                     s.total(),
                     s.estado().name(),
                     s.fecha(),
+                    tieneF10,
                     s.items().stream()
                             .map(i -> SaleItemResponse.from(i, returnedMap.get(i.id())))
                             .toList(),
@@ -220,7 +236,8 @@ public class SaleController {
             int page,
             int size,
             long totalElements,
-            int totalPages
+            int totalPages,
+            BigDecimal totalMonto
     ) {
     }
 
@@ -323,14 +340,33 @@ public class SaleController {
     @GetMapping
     public ResponseEntity<PagedSalesResponse> listSales(
             @RequestParam(defaultValue = "true") boolean soloTurnoActual,
+            @RequestParam(required = false) Long turnoId,
+            @RequestParam(required = false) Long jornadaId,
+            @RequestParam(required = false) Long empleadoId,
+            @RequestParam(required = false) Long metodoPagoId,
             @RequestParam(required = false) String estado,
-            @RequestParam(required = false) Instant desde,
-            @RequestParam(required = false) Instant hasta,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Boolean conDevolucion,
+            @RequestParam(required = false) Boolean conF10,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         var paged = salesQueryUseCase.listSales(
-                new SalesQueryUseCase.SaleSearchFilter(soloTurnoActual, estado, desde, hasta),
+                new SalesQueryUseCase.SaleSearchFilter(
+                        soloTurnoActual,
+                        turnoId,
+                        jornadaId,
+                        empleadoId,
+                        metodoPagoId,
+                        estado,
+                        q,
+                        conDevolucion,
+                        conF10,
+                        parseBoundaryInstant(desde, false),
+                        parseBoundaryInstant(hasta, true)
+                ),
                 page,
                 size
         );
@@ -339,8 +375,27 @@ public class SaleController {
                 paged.page(),
                 paged.size(),
                 paged.totalElements(),
-                paged.totalPages()
+                paged.totalPages(),
+                paged.totalMonto()
         ));
+    }
+
+    private static Instant parseBoundaryInstant(String raw, boolean endOfDay) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            if (trimmed.length() == 10) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return endOfDay
+                        ? date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).toInstant(ZoneOffset.UTC)
+                        : date.atStartOfDay().toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new SaleValidationException("POS_INVALID_DATE_FORMAT", "Formato de fecha inválido: " + trimmed);
+        }
     }
 
     @GetMapping("/{id}")

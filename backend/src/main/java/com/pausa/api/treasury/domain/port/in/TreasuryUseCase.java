@@ -4,6 +4,7 @@ import com.pausa.api.treasury.domain.model.CashMovement;
 import com.pausa.api.treasury.domain.model.CashSession;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 public interface TreasuryUseCase {
@@ -23,6 +24,55 @@ public interface TreasuryUseCase {
     record MovementItemView(
             CashMovement movement,
             String tipoMovimientoNombre
+    ) {
+    }
+
+    record MovementSearchFilter(
+            Long turnoId,
+            Long jornadaId,
+            Instant desde,
+            Instant hasta,
+            String tipo,
+            Boolean incluirRetiros,
+            String destino,
+            Long tipoMovimientoConfigId,
+            Long empleadoId,
+            String q
+    ) {
+    }
+
+    record MovementHistoryItemView(
+            Long id,
+            String origen,
+            String tipo,
+            Long cajaSesionId,
+            Long turnoId,
+            Long jornadaId,
+            Long userId,
+            Long empleadoId,
+            String empleadoNombre,
+            boolean esIngreso,
+            BigDecimal monto,
+            String destino,
+            String descripcion,
+            Long tipoMovimientoConfigId,
+            String tipoMovimientoNombre,
+            String referenciaExterna,
+            String syncStatus,
+            Instant fechaMovimiento
+    ) {
+    }
+
+    record PagedMovementsView(
+            List<MovementHistoryItemView> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages,
+            BigDecimal totalIngresos,
+            BigDecimal totalEgresos,
+            BigDecimal totalRetirosCajaFuerte,
+            BigDecimal saldoNeto
     ) {
     }
 
@@ -47,4 +97,6 @@ public interface TreasuryUseCase {
     CashDashboardView getCurrentCashDashboard();
 
     MovementItemView registerMovement(RegisterMovementCommand command);
+
+    PagedMovementsView listMovements(MovementSearchFilter filter, int page, int size);
 }

@@ -17,5 +17,7 @@ public interface ShiftJpaRepository extends JpaRepository<ShiftEntity, Long> {
 
     List<ShiftEntity> findAllByJornadaIdOrderByFechaAperturaAsc(Long jornadaId);
 
+    List<ShiftEntity> findAllByCompanyIdOrderByFechaAperturaDesc(Long companyId);
+
     Page<ShiftEntity> findAllByCompanyIdOrderByFechaAperturaDesc(Long companyId, Pageable pageable);
 }

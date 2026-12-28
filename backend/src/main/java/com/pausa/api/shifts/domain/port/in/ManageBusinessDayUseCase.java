@@ -6,6 +6,7 @@ import com.pausa.api.shifts.domain.port.out.JornadaConsolidationPort;
 import com.pausa.api.shifts.domain.port.out.ShiftTreasuryPort;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -70,6 +71,20 @@ public interface ManageBusinessDayUseCase {
     ) {
     }
 
+    record BusinessDaySearchFilter(
+            Long jornadaId,
+            Long turnoId,
+            String estado,
+            Long empleadoId,
+            Instant desde,
+            Instant hasta,
+            Boolean soloConDiferencia
+    ) {
+        public static BusinessDaySearchFilter empty() {
+            return new BusinessDaySearchFilter(null, null, null, null, null, null, null);
+        }
+    }
+
     CurrentDayView startDay(StartDayCommand command);
 
     CurrentDayView getCurrentDay();
@@ -78,7 +93,11 @@ public interface ManageBusinessDayUseCase {
 
     JornadaSummaryView endDay(EndDayCommand command);
 
-    List<JornadaSummaryView> listBusinessDays();
+    List<JornadaSummaryView> listBusinessDays(BusinessDaySearchFilter filter);
+
+    default List<JornadaSummaryView> listBusinessDays() {
+        return listBusinessDays(BusinessDaySearchFilter.empty());
+    }
 
     JornadaSummaryView getSummary(Long jornadaId);
 }

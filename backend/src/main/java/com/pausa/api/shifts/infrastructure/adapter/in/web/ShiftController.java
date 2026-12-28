@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.infrastructure.adapter.in.web;
 
+import com.pausa.api.shifts.domain.exception.ShiftValidationException;
 import com.pausa.api.shifts.domain.port.in.ManageBusinessDayUseCase;
 import com.pausa.api.shifts.domain.port.in.ManageShiftUseCase;
 import jakarta.validation.Valid;
@@ -11,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -160,6 +165,9 @@ public class ShiftController {
 
     public record ShiftHistoryItemResponse(
             Long turno_id,
+            Long jornada_id,
+            Long turno_anterior_id,
+            BigDecimal saldo_heredado,
             Long user_id,
             Long empleado_id,
             String empleado_nombre,
@@ -181,6 +189,9 @@ public class ShiftController {
             var cs = v.cashSession();
             return new ShiftHistoryItemResponse(
                     v.shift().id(),
+                    v.shift().jornadaId(),
+                    v.shift().turnoAnteriorId(),
+                    v.shift().saldoHeredado(),
                     v.shift().userId(),
                     v.shift().empleadoId(),
                     v.usuarioNombre(),
@@ -256,10 +267,29 @@ public class ShiftController {
 
     @GetMapping("/historial")
     public ResponseEntity<PagedShiftHistoryResponse> history(
+            @RequestParam(required = false) Long jornadaId,
+            @RequestParam(required = false) Long turnoId,
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Long empleadoId,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta,
+            @RequestParam(required = false) Boolean soloConDiferencia,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = manageShiftUseCase.getHistory(page, size);
+        var result = manageShiftUseCase.getHistory(
+                new ManageShiftUseCase.ShiftSearchFilter(
+                        jornadaId,
+                        turnoId,
+                        estado,
+                        empleadoId,
+                        parseBoundaryInstant(desde, false),
+                        parseBoundaryInstant(hasta, true),
+                        soloConDiferencia
+                ),
+                page,
+                size
+        );
         return ResponseEntity.ok(new PagedShiftHistoryResponse(
                 result.items().stream().map(ShiftHistoryItemResponse::from).toList(),
                 result.page(),
@@ -267,5 +297,23 @@ public class ShiftController {
                 result.totalElements(),
                 result.totalPages()
         ));
+    }
+
+    private static Instant parseBoundaryInstant(String raw, boolean endOfDay) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            if (trimmed.length() == 10) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return endOfDay
+                        ? date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).toInstant(ZoneOffset.UTC)
+                        : date.atStartOfDay().toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new ShiftValidationException("TUR_INVALID_DATE_FORMAT", "Formato de fecha inválido: " + trimmed);
+        }
     }
 }

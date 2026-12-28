@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   Clock,
+  History,
   Landmark,
   LogOut,
   Package,
@@ -50,6 +51,7 @@ const NAV_MODULES: NavModuleItem[] = [
   { to: '/inventory', label: 'Inventario', shortcut: 'Alt+S', altKey: 's', icon: Package },
   { to: '/treasury', label: 'Tesorería', shortcut: 'Alt+C', altKey: 'c', icon: Landmark },
   { to: '/shifts', label: 'Turnos', shortcut: 'Alt+T', altKey: 't', icon: Clock },
+  { to: '/historial', label: 'Historial', shortcut: 'Alt+H', altKey: 'h', icon: History },
   { to: '/contacts', label: 'Contactos', shortcut: 'Alt+F', altKey: 'f', icon: Users },
   {
     to: '/reports',

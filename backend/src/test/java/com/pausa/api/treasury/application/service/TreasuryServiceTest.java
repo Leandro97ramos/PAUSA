@@ -134,6 +134,24 @@ class TreasuryServiceTest {
         verifyNoInteractions(configValidationPort);
     }
 
+    @Test
+    void listMovements_shouldDelegateWithJwtCompanyIdAndNormalizePagination() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(7L);
+        var filter = new TreasuryUseCase.MovementSearchFilter(
+                null, 50L, null, null, "INGRESO", true, "Caja Local", null, 20L, "cambio"
+        );
+        var expected = new TreasuryUseCase.PagedMovementsView(
+                java.util.List.of(), 0, 100, 0L, 0,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
+        );
+        when(cashMovementRepository.searchMovements(7L, filter, 0, 100)).thenReturn(expected);
+
+        var result = treasuryService.listMovements(filter, -3, 250);
+
+        assertThat(result).isSameAs(expected);
+        verify(cashMovementRepository).searchMovements(7L, filter, 0, 100);
+    }
+
     private CashSession openSession(Long id, Long turnoId, BigDecimal saldoInicial) {
         return new CashSession(
                 id, 1L, turnoId, 1L, Instant.now(), saldoInicial,

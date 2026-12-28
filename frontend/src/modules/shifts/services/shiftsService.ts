@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from '../../../shared/services/apiClient';
 import type {
+  BusinessDaysFilterParams,
   CloseShiftPayload,
   CloseShiftResponse,
   CurrentDayResponse,
@@ -30,7 +31,20 @@ export const shiftsService = {
   endDay: (payload: EndDayPayload) =>
     apiPost<JornadaSummaryResponse>('/api/v1/jornadas/terminar', payload),
 
-  listBusinessDays: () => apiGet<JornadaSummaryResponse[]>('/api/v1/jornadas'),
+  listBusinessDays: (params?: BusinessDaysFilterParams) => {
+    const qs = new URLSearchParams();
+    if (params?.jornadaId != null) qs.set('jornadaId', String(params.jornadaId));
+    if (params?.turnoId != null) qs.set('turnoId', String(params.turnoId));
+    if (params?.estado && params.estado !== 'TODAS') qs.set('estado', params.estado);
+    if (params?.empleadoId != null) qs.set('empleadoId', String(params.empleadoId));
+    if (params?.desde) qs.set('desde', params.desde);
+    if (params?.hasta) qs.set('hasta', params.hasta);
+    if (params?.soloConDiferencia) qs.set('soloConDiferencia', 'true');
+    const queryString = qs.toString();
+    return apiGet<JornadaSummaryResponse[]>(
+      queryString ? `/api/v1/jornadas?${queryString}` : '/api/v1/jornadas'
+    );
+  },
 
   getBusinessDaySummary: (id: number) =>
     apiGet<JornadaSummaryResponse>(`/api/v1/jornadas/${id}/resumen`),

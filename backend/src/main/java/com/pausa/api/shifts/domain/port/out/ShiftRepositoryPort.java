@@ -24,6 +24,10 @@ public interface ShiftRepositoryPort {
 
     List<Shift> findAllByJornadaIdOrderByFechaAperturaAsc(Long jornadaId);
 
+    default List<Shift> findAllByCompanyIdOrderByFechaAperturaDesc(Long companyId) {
+        return findHistoryByCompany(companyId, 0, Integer.MAX_VALUE).items();
+    }
+
     Shift save(Shift shift);
 
     default Shift saveAndFlush(Shift shift) {
