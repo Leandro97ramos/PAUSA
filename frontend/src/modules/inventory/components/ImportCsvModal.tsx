@@ -99,13 +99,13 @@ export function ImportCsvModal({ onClose }: ImportCsvModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-700" />
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">Importar Productos por CSV</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileSpreadsheet className="h-5 w-5 shrink-0 text-emerald-700" />
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold text-slate-900">Importar Productos por CSV</h2>
               <p className="text-xs text-slate-500">
                 UTF-8 · Separador <code>,</code> o <code>;</code> · Reutiliza o crea marcas,
                 categorías y unidades automáticamente.
@@ -115,13 +115,13 @@ export function ImportCsvModal({ onClose }: ImportCsvModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
           {/* Información de columnas y plantilla */}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -211,7 +211,7 @@ export function ImportCsvModal({ onClose }: ImportCsvModalProps) {
               </div>
 
               {result.detalle_errores.length > 0 && (
-                <div className="max-h-52 overflow-y-auto rounded-lg border border-rose-200 bg-white">
+                <div className="max-h-52 overflow-auto rounded-lg border border-rose-200 bg-white">
                   <table className="w-full text-left text-xs">
                     <thead className="sticky top-0 border-b border-rose-100 bg-rose-50 text-rose-900">
                       <tr>
@@ -240,7 +240,7 @@ export function ImportCsvModal({ onClose }: ImportCsvModalProps) {
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-3.5">
           <button
             type="button"
             onClick={onClose}

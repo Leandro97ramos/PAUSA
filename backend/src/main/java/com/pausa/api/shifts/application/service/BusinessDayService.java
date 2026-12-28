@@ -356,12 +356,65 @@ public class BusinessDayService implements ManageBusinessDayUseCase {
     }
 
     @Override
-    public List<JornadaSummaryView> listBusinessDays() {
+    public List<JornadaSummaryView> listBusinessDays(BusinessDaySearchFilter filter) {
         Long companyId = currentUserPort.getCurrentCompanyId();
+        BusinessDaySearchFilter f = filter != null ? filter : BusinessDaySearchFilter.empty();
         Instant now = Instant.now();
-        return businessDayRepository.findAllByCompanyIdOrderByFechaAperturaDesc(companyId).stream()
-                .map(day -> buildSummary(day, shiftRepository.findAllByJornadaIdOrderByFechaAperturaAsc(day.id()), List.of(), now))
-                .toList();
+
+        String normalizedEstado = (f.estado() == null || f.estado().isBlank() || "TODAS".equalsIgnoreCase(f.estado().trim())
+                || "TODOS".equalsIgnoreCase(f.estado().trim()))
+                ? null
+                : f.estado().trim().toUpperCase();
+        boolean applyDates = f.jornadaId() == null && f.turnoId() == null;
+
+        List<JornadaSummaryView> results = new ArrayList<>();
+        for (BusinessDay day : businessDayRepository.findAllByCompanyIdOrderByFechaAperturaDesc(companyId)) {
+            if (f.jornadaId() != null && !f.jornadaId().equals(day.id())) {
+                continue;
+            }
+            if (normalizedEstado != null && !normalizedEstado.equalsIgnoreCase(day.estado().name())) {
+                continue;
+            }
+            if (applyDates) {
+                if (f.desde() != null && day.fechaApertura().isBefore(f.desde())) {
+                    continue;
+                }
+                if (f.hasta() != null && day.fechaApertura().isAfter(f.hasta())) {
+                    continue;
+                }
+            }
+
+            List<Shift> shifts = shiftRepository.findAllByJornadaIdOrderByFechaAperturaAsc(day.id());
+
+            if (f.turnoId() != null && shifts.stream().noneMatch(s -> f.turnoId().equals(s.id()))) {
+                continue;
+            }
+            if (f.empleadoId() != null) {
+                boolean matchesEmployee = f.empleadoId().equals(day.abiertaPorEmpleadoId())
+                        || f.empleadoId().equals(day.cerradaPorEmpleadoId())
+                        || shifts.stream().anyMatch(s -> f.empleadoId().equals(s.empleadoId()));
+                if (!matchesEmployee) {
+                    continue;
+                }
+            }
+
+            JornadaSummaryView summary = buildSummary(day, shifts, List.of(), now);
+
+            if (Boolean.TRUE.equals(f.soloConDiferencia())) {
+                boolean hasDiff = summary.diferenciaAcumulada().compareTo(BigDecimal.ZERO) != 0
+                        || summary.turnos().stream().anyMatch(t ->
+                        t.cashSession() != null
+                                && t.cashSession().diferencia() != null
+                                && t.cashSession().diferencia().compareTo(BigDecimal.ZERO) != 0
+                );
+                if (!hasDiff) {
+                    continue;
+                }
+            }
+
+            results.add(summary);
+        }
+        return results;
     }
 
     @Override

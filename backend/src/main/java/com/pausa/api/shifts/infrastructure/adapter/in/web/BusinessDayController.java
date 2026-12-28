@@ -1,5 +1,6 @@
 package com.pausa.api.shifts.infrastructure.adapter.in.web;
 
+import com.pausa.api.shifts.domain.exception.ShiftValidationException;
 import com.pausa.api.shifts.domain.port.in.ManageBusinessDayUseCase;
 import com.pausa.api.shifts.domain.port.in.ManageShiftUseCase;
 import jakarta.validation.Valid;
@@ -11,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -153,9 +158,26 @@ public class BusinessDayController {
     }
 
     @GetMapping
-    public ResponseEntity<List<JornadaSummaryResponse>> list() {
+    public ResponseEntity<List<JornadaSummaryResponse>> list(
+            @RequestParam(required = false) Long jornadaId,
+            @RequestParam(required = false) Long turnoId,
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Long empleadoId,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta,
+            @RequestParam(required = false) Boolean soloConDiferencia
+    ) {
+        var filter = new ManageBusinessDayUseCase.BusinessDaySearchFilter(
+                jornadaId,
+                turnoId,
+                estado,
+                empleadoId,
+                parseBoundaryInstant(desde, false),
+                parseBoundaryInstant(hasta, true),
+                soloConDiferencia
+        );
         return ResponseEntity.ok(
-                manageBusinessDayUseCase.listBusinessDays().stream()
+                manageBusinessDayUseCase.listBusinessDays(filter).stream()
                         .map(JornadaSummaryResponse::from)
                         .toList()
         );
@@ -164,5 +186,23 @@ public class BusinessDayController {
     @GetMapping("/{id}/resumen")
     public ResponseEntity<JornadaSummaryResponse> getSummary(@PathVariable Long id) {
         return ResponseEntity.ok(JornadaSummaryResponse.from(manageBusinessDayUseCase.getSummary(id)));
+    }
+
+    private static Instant parseBoundaryInstant(String raw, boolean endOfDay) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            if (trimmed.length() == 10) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return endOfDay
+                        ? date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).toInstant(ZoneOffset.UTC)
+                        : date.atStartOfDay().toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new ShiftValidationException("JOR_INVALID_DATE_FORMAT", "Formato de fecha inválido: " + trimmed);
+        }
     }
 }

@@ -201,13 +201,13 @@ export function InventoryPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <Package className="h-6 w-6 text-emerald-700" />
-            <h1 className="text-2xl font-bold text-slate-900">Inventario y Precios</h1>
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+    <div className="min-w-0 space-y-5">
+      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <Package className="h-6 w-6 shrink-0 text-emerald-700" />
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Inventario y Precios</h1>
+            <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+S
             </span>
           </div>
@@ -220,9 +220,9 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setShowOrderModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
           >
-            <ClipboardList className="h-4 w-4" />
+            <ClipboardList className="h-4 w-4 shrink-0" />
             Armar Pedido
             {cantidadParaPedir > 0 && (
               <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -235,34 +235,34 @@ export function InventoryPage() {
             onClick={() =>
               setRestockModalState({ open: true, proveedorId: null, items: [] })
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
           >
-            <PackagePlus className="h-4 w-4" />
+            <PackagePlus className="h-4 w-4 shrink-0" />
             + Ingreso de Mercadería
           </button>
           <button
             type="button"
             onClick={() => setShowImportCsvModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <Upload className="h-4 w-4" />
+            <Upload className="h-4 w-4 shrink-0" />
             Importar CSV
           </button>
           <button
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setShowBulkModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
-            <Percent className="h-4 w-4" />
+            <Percent className="h-4 w-4 shrink-0" />
             Aumento Masivo ({selectedIds.length})
           </button>
           <button
             type="button"
             onClick={() => setDrawerProduct(null)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             Nuevo Producto
           </button>
         </div>
@@ -289,9 +289,9 @@ export function InventoryPage() {
       )}
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-500">Valor total en Stock</span>
             {isKpiFiltered && (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -299,17 +299,17 @@ export function InventoryPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
             {formatCurrencyARS(isKpiFiltered ? valorizacionFiltrada : valorizacionTotalVisible)}
           </p>
           {isKpiFiltered && (
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
               Total listado visible: {formatCurrencyARS(valorizacionTotalVisible)}
             </p>
           )}
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-amber-800">Stock Crítico</span>
             {isKpiFiltered && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
@@ -317,12 +317,12 @@ export function InventoryPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-xl font-bold text-amber-900">
+          <p className="mt-1 text-xl font-bold tabular-nums text-amber-900">
             {cantidadCriticos} artículos
           </p>
         </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-rose-800">Sin Stock</span>
             {isKpiFiltered && (
               <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
@@ -330,7 +330,7 @@ export function InventoryPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-xl font-bold text-rose-900">
+          <p className="mt-1 text-xl font-bold tabular-nums text-rose-900">
             {cantidadSinStock} artículos
           </p>
         </div>
@@ -379,25 +379,25 @@ export function InventoryPage() {
               : 'No hay productos para el filtro seleccionado.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="min-w-[780px] w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="p-3">
+                  <th className="whitespace-nowrap p-3">
                     <input
                       type="checkbox"
                       checked={selectedIds.length === filteredItems.length && filteredItems.length > 0}
                       onChange={toggleAll}
                     />
                   </th>
-                  <th className="p-3">EAN / Producto</th>
-                  <th className="p-3">Costo</th>
-                  <th className="p-3">Lista 1</th>
-                  <th className="p-3">Stock</th>
-                  <th className="p-3">Estado</th>
-                  {showSuggestedColumn && <th className="p-3">Sugerido a pedir</th>}
-                  <th className="p-3">Antig. Precio</th>
-                  <th className="p-3 text-right">Acciones</th>
+                  <th className="whitespace-nowrap p-3">EAN / Producto</th>
+                  <th className="whitespace-nowrap p-3">Costo</th>
+                  <th className="whitespace-nowrap p-3">Lista 1</th>
+                  <th className="whitespace-nowrap p-3">Stock</th>
+                  <th className="whitespace-nowrap p-3">Estado</th>
+                  {showSuggestedColumn && <th className="whitespace-nowrap p-3">Sugerido a pedir</th>}
+                  <th className="whitespace-nowrap p-3">Antig. Precio</th>
+                  <th className="whitespace-nowrap p-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -409,37 +409,37 @@ export function InventoryPage() {
                     key={item.id}
                     className={`hover:bg-slate-50 ${!item.visible ? 'opacity-50' : ''}`}
                   >
-                    <td className="p-3">
+                    <td className="whitespace-nowrap p-3">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(item.id)}
                         onChange={() => toggleSelection(item.id)}
                       />
                     </td>
-                    <td className="p-3">
+                    <td className="min-w-[200px] max-w-[280px] p-3">
                       <button
                         type="button"
                         onClick={() => setDrawerProduct(item)}
-                        className="flex items-center gap-3 text-left hover:underline"
+                        className="flex min-w-0 items-center gap-3 text-left hover:underline"
                       >
                         <ProductThumbnail
                           src={item.imagen_url}
                           alt={item.nombre}
-                          className="h-10 w-10"
+                          className="h-10 w-10 shrink-0"
                           iconClassName="h-5 w-5"
                         />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{item.nombre}</p>
-                          <p className="font-mono text-xs text-slate-500">{item.codigo_barras}</p>
+                          <p className="line-clamp-2 font-semibold text-slate-900">{item.nombre}</p>
+                          <p className="truncate font-mono text-xs text-slate-500">{item.codigo_barras}</p>
                         </div>
                       </button>
                     </td>
-                    <td className="p-3 text-slate-600">{formatCurrencyARS(item.precio_costo)}</td>
-                    <td className="p-3 font-bold text-slate-900">
+                    <td className="whitespace-nowrap p-3 tabular-nums text-slate-600">{formatCurrencyARS(item.precio_costo)}</td>
+                    <td className="whitespace-nowrap p-3 font-bold tabular-nums text-slate-900">
                       {formatCurrencyARS(item.precio_lista_1)}
                     </td>
-                    <td className="p-3 font-semibold text-slate-800">{item.stock_actual}</td>
-                    <td className="p-3">
+                    <td className="whitespace-nowrap p-3 font-semibold tabular-nums text-slate-800">{item.stock_actual}</td>
+                    <td className="whitespace-nowrap p-3">
                       <StockAlerts
                         status={resolveStockStatus(item)}
                         stockActual={item.stock_actual}
@@ -447,14 +447,14 @@ export function InventoryPage() {
                       />
                     </td>
                     {showSuggestedColumn && (
-                      <td className="p-3 text-xs font-semibold text-slate-700">
+                      <td className="whitespace-nowrap p-3 text-xs font-semibold tabular-nums text-slate-700">
                         {suggestedQty !== null ? `${suggestedQty} u.` : '—'}
                       </td>
                     )}
-                    <td className="p-3 text-xs text-slate-600">
+                    <td className="whitespace-nowrap p-3 text-xs tabular-nums text-slate-600">
                       {item.dias_desde_cambio_precio} días
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="whitespace-nowrap p-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1">
                         <button
                           type="button"

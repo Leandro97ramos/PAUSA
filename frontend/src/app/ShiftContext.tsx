@@ -17,7 +17,6 @@ interface ShiftContextValue {
   startDayModalVisible: boolean;
   handoverModalVisible: boolean;
   endDayModalVisible: boolean;
-  quickSwitchModalVisible: boolean;
   quickMovementModalVisible: boolean;
   quickMovementDefaultIngreso: boolean;
   salesHistoryModalVisible: boolean;
@@ -32,8 +31,6 @@ interface ShiftContextValue {
   hideHandoverModal: () => void;
   showEndDayModal: () => void;
   hideEndDayModal: () => void;
-  showQuickSwitchModal: () => void;
-  hideQuickSwitchModal: () => void;
   showQuickMovementModal: (defaultEsIngreso?: boolean) => void;
   hideQuickMovementModal: () => void;
   showSalesHistoryModal: () => void;
@@ -57,7 +54,6 @@ export function ShiftProvider({ children }: { children: React.ReactNode }) {
   const [startDayModalVisible, setStartDayModalVisible] = useState(false);
   const [handoverModalVisible, setHandoverModalVisible] = useState(false);
   const [endDayModalVisible, setEndDayModalVisible] = useState(false);
-  const [quickSwitchModalVisible, setQuickSwitchModalVisible] = useState(false);
   const [quickMovementModalVisible, setQuickMovementModalVisible] = useState(false);
   const [quickMovementDefaultIngreso, setQuickMovementDefaultIngreso] = useState(false);
   const [salesHistoryModalVisible, setSalesHistoryModalVisible] = useState(false);
@@ -82,7 +78,6 @@ export function ShiftProvider({ children }: { children: React.ReactNode }) {
         startDayModalVisible,
         handoverModalVisible,
         endDayModalVisible,
-        quickSwitchModalVisible,
         quickMovementModalVisible,
         quickMovementDefaultIngreso,
         salesHistoryModalVisible,
@@ -97,8 +92,6 @@ export function ShiftProvider({ children }: { children: React.ReactNode }) {
         hideHandoverModal: () => setHandoverModalVisible(false),
         showEndDayModal: () => setEndDayModalVisible(true),
         hideEndDayModal: () => setEndDayModalVisible(false),
-        showQuickSwitchModal: () => setQuickSwitchModalVisible(true),
-        hideQuickSwitchModal: () => setQuickSwitchModalVisible(false),
         showQuickMovementModal,
         hideQuickMovementModal: () => setQuickMovementModalVisible(false),
         showSalesHistoryModal: () => setSalesHistoryModalVisible(true),

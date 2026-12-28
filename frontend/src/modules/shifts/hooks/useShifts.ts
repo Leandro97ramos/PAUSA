@@ -29,7 +29,7 @@ export function useCurrentDayQuery(enabled = true) {
 export function useBusinessDaysQuery(enabled = true) {
   return useQuery({
     queryKey: ['shifts', 'business-days'],
-    queryFn: shiftsService.listBusinessDays,
+    queryFn: () => shiftsService.listBusinessDays(),
     enabled,
   });
 }

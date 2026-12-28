@@ -46,6 +46,7 @@ export function ProductThumbnail({
         src={cleanSrc}
         alt={alt}
         loading="lazy"
+        referrerPolicy="no-referrer"
         onError={() => setHasError(true)}
         className="h-full w-full object-contain"
       />

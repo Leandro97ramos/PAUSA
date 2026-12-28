@@ -43,6 +43,13 @@ public class ShiftPersistenceAdapter implements ShiftRepositoryPort {
     }
 
     @Override
+    public List<Shift> findAllByCompanyIdOrderByFechaAperturaDesc(Long companyId) {
+        return shiftJpaRepository.findAllByCompanyIdOrderByFechaAperturaDesc(companyId).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
     public Shift save(Shift shift) {
         return toDomain(shiftJpaRepository.save(toEntity(shift)));
     }

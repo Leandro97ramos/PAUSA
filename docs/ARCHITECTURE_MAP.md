@@ -63,11 +63,11 @@
 - `POST /api/v1/turnos/abrir` — Apertura 1:1 con `caja_sesiones` (`RN-TUR-02`, `RN-TUR-03`).
 - `POST /api/v1/turnos/cerrar` — Arqueo flexible y cierre no restrictivo (`RN-TUR-05`, `RN-CAJ-04`).
 - `POST /api/v1/turnos/relevo` — Relevo rápido atómico con migración de caja, misma `jornada_id` (cruce de 00:00 hs), `turno_anterior_id`, `saldo_heredado`, PIN opcional y alertas `RN-TUR-05` (`RN-TUR-08`).
-- `GET /api/v1/turnos/historial` — Historial paginado de turnos y arqueos.
+- `GET /api/v1/turnos/historial` — Historial paginado de turnos y arqueos con filtros opcionales (`jornadaId`, `turnoId`, `estado`, `empleadoId`, `desde`, `hasta`, `soloConDiferencia`, `page`, `size`).
 - `POST /api/v1/jornadas/iniciar` — Inicia jornada comercial, primer turno y sesión de caja en una sola transacción (`RN-TUR-07`).
 - `GET /api/v1/jornadas/actual` — Jornada abierta (o `null`), turno activo, operador actual y `ultimo_saldo_cierre`.
 - `POST /api/v1/jornadas/terminar` — Cierra el último turno abierto (si existe) y la jornada, devolviendo el Resumen Z Consolidado (`RN-TUR-07`).
-- `GET /api/v1/jornadas` — Historial de jornadas comerciales con sus turnos y totales.
+- `GET /api/v1/jornadas` — Historial de jornadas comerciales con sus turnos y totales; filtros opcionales (`jornadaId`, `turnoId`, `estado`, `empleadoId`, `desde`, `hasta`, `soloConDiferencia`).
 - `GET /api/v1/jornadas/{id}/resumen` — Resumen consolidado puntual de una jornada.
 
 > **Esquema `V4__jornadas_y_relevo_turnos.sql` + `V5__separar_empleados.sql`:** Crea `jornadas_comerciales` (`uq_jornada_abierta_por_company`, `abierta_por_empleado_id`, `cerrada_por_empleado_id`), agrega `jornada_id`, `turno_anterior_id`, `saldo_heredado`, `empleado_id` + `uq_turno_abierto_por_company` en `turnos`, y crea la tabla dedicada `empleados` separada de `usuarios`.
@@ -75,6 +75,7 @@
 
 ### `treasury` (`/api/v1/tesoreria` y `/api/v1/tesoreria/caja-fuerte`)
 - `GET /api/v1/tesoreria/caja-actual` — KPIs en vivo (incluyendo abonos CC y retiros Caja Fuerte) y movimientos del turno (`RN-CAJ-01`).
+- `GET /api/v1/tesoreria/movimientos` — Historial paginado y filtrado de `caja_movimientos` (+ opcional `retiros_caja_fuerte`, ambos aislados por `company_id` vía `JOIN caja_sesiones`). Filtros opcionales: `turnoId`, `jornadaId`, `desde`, `hasta`, `tipo`, `incluirRetiros`, `destino`, `tipoMovimientoConfigId`, `empleadoId`, `q`, `page`, `size`. Incluye `total_ingresos`, `total_egresos`, `total_retiros_caja_fuerte` y `saldo_neto`.
 - `POST /api/v1/tesoreria/movimientos` — Registro de ingreso/egreso (`RN-CAJ-02`).
 - `POST /api/v1/tesoreria/movimientos/rapido` — Movimiento rápido `Alt+M` con motivo opcional (`RN-CAJ-03`).
 - `POST /api/v1/tesoreria/caja-fuerte/retiro` — Extracción a Caja Fuerte con advertencia no bloqueante (`RN-CAJ-02`) y cola local `PENDIENTE_SYNC` (`RN-CAJ-05`).
@@ -84,7 +85,7 @@
 
 ### `sales` (`/api/v1/ventas`)
 - `POST /api/v1/ventas` — Venta simple o combinada + artículos rápidos `F10` (`RN-POS-01..05`).
-- `GET /api/v1/ventas` — Historial de ventas del turno / filtrado.
+- `GET /api/v1/ventas` — Historial de ventas paginado y filtrado con `totalMonto` agregado (`soloTurnoActual`, `turnoId`, `jornadaId`, `empleadoId`, `metodoPagoId`, `estado`, `q`, `conDevolucion`, `conF10`, `desde`, `hasta`, `page`, `size`).
 - `GET /api/v1/ventas/{id}` — Detalle completo con ítems, pagos y devoluciones.
 - `GET /api/v1/ventas/rapidas?estado=EN_ESPERA` — Bandeja e historial de `F10`.
 - `POST /api/v1/ventas/rapidas/{id}/conciliar` — `VENTA_SUELTA` o imputación `1..N` (`RN-POS-05`).
@@ -121,6 +122,7 @@
 - `inventory` → consume `ConfigValidationPort`, `ConfigLookupPort`, `SupplierValidationPort` (implementado por `contacts`), `CurrentUserPort`; en frontend `ProductDrawer.tsx` consume `/api/v1/proveedores` (dueño: `contacts`).
 - `pos` (frontend) → lee `/api/v1/products` (dueño: `inventory`), `/api/v1/clientes` (dueño: `contacts`) y `/api/v1/configuraciones/catalogo/*` (dueño: `config`).
 - `reports` → módulo analítico de solo lectura con `NamedParameterJdbcTemplate` (SQL nativo sobre `costo_unitario_historico`), consume `CurrentUserPort`; en frontend `ReportsDashboardPage.tsx` lee `/api/v1/auth/operadores` (dueño: `auth`) para filtro de operador.
+- `history` (frontend `/historial`, `frontend/src/modules/history/`) → vista agregadora de solo lectura/acciones reutilizando modales existentes (`ReturnSaleModal`, `QuickSaleReconciliationModal`, `JornadaSummaryCard`) y consumiendo endpoints de `sales` (`/api/v1/ventas`), `treasury` (`/api/v1/tesoreria/movimientos`), `shifts` (`/api/v1/jornadas`), `auth` (`/api/v1/empleados`) y `config` (`/api/v1/configuraciones/catalogo/*`). Sin controller ni tablas propias.
 
 ---
 

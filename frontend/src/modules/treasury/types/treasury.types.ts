@@ -81,3 +81,54 @@ export interface SyncBatchResponse {
   google_sheets_configurado: boolean;
   mensaje: string;
 }
+
+export type CashMovementOrigin = 'CAJA_MOVIMIENTO' | 'RETIRO_CAJA_FUERTE';
+export type CashMovementType = 'INGRESO' | 'EGRESO' | 'RETIRO_CAJA_FUERTE';
+
+export interface CashMovementHistoryItem {
+  id: number;
+  origen: CashMovementOrigin;
+  tipo: CashMovementType;
+  caja_sesion_id: number;
+  turno_id: number;
+  jornada_id: number | null;
+  user_id: number;
+  empleado_id: number | null;
+  empleado_nombre: string | null;
+  es_ingreso: boolean;
+  monto: number;
+  destino: string | null;
+  descripcion: string;
+  tipo_movimiento_config_id: number | null;
+  tipo_movimiento_nombre: string | null;
+  referencia_externa: string | null;
+  sync_status: SafeBoxSyncStatus | null;
+  fecha_movimiento: string;
+}
+
+export interface PagedCashMovementsResponse {
+  items: CashMovementHistoryItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  total_ingresos: number;
+  total_egresos: number;
+  total_retiros_caja_fuerte: number;
+  saldo_neto: number;
+}
+
+export interface CashMovementsFilterParams {
+  turnoId?: number;
+  jornadaId?: number;
+  desde?: string;
+  hasta?: string;
+  tipo?: 'TODOS' | 'INGRESO' | 'EGRESO' | 'RETIRO_CAJA_FUERTE';
+  incluirRetiros?: boolean;
+  destino?: string;
+  tipoMovimientoConfigId?: number;
+  empleadoId?: number;
+  q?: string;
+  page?: number;
+  size?: number;
+}

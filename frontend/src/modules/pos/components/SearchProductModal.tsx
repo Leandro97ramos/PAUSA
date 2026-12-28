@@ -79,11 +79,11 @@ export function SearchProductModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-slate-900">
               Buscador de Productos POS (Lista {activeList})
             </h2>
             <p className="text-xs text-slate-500">
@@ -93,14 +93,14 @@ export function SearchProductModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="grid gap-3 border-b border-slate-200 bg-slate-50 p-4 md:grid-cols-4">
-          <div className="relative md:col-span-2">
+        <div className="grid shrink-0 grid-cols-1 gap-3 border-b border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 sm:p-4 md:grid-cols-4">
+          <div className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-6 h-4 w-4 text-slate-400" />
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Código EAN o Detalle
@@ -145,7 +145,7 @@ export function SearchProductModal({
         </div>
 
         {variantPrefix && (
-          <div className="flex items-center justify-between bg-indigo-50 px-6 py-2 text-xs text-indigo-900">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-indigo-50 px-4 py-2 text-xs text-indigo-900 sm:px-6">
             <span className="flex items-center gap-1.5 font-semibold">
               <Layers className="h-3.5 w-3.5" />
               Árbol de Variantes activo para: "{variantPrefix}"
@@ -160,7 +160,7 @@ export function SearchProductModal({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-auto">
           {isLoading ? (
             <div className="p-8 text-center text-sm text-slate-500">Buscando artículos...</div>
           ) : (
@@ -268,7 +268,7 @@ export function SearchProductModal({
         </div>
 
         {/* Paginación de a 10 ítems */}
-        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3 text-xs text-slate-600">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-600 sm:px-6">
           <span>
             Página {(data?.page ?? 0) + 1} de {Math.max(data?.totalPages ?? 1, 1)} (
             {data?.totalElements ?? 0} artículos)

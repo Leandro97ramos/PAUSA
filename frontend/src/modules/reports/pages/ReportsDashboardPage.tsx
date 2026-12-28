@@ -70,7 +70,7 @@ export function ReportsDashboardPage() {
   // RN-REP-02: Protección clara en UX si el operador no tiene rol ADMIN
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-700">
           <Lock className="h-7 w-7" />
         </div>
@@ -110,18 +110,18 @@ export function ReportsDashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-5">
       {/* Cabecera */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">
+      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
               Reportes e Inteligencia de Negocio
             </h1>
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+            <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+R
             </span>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
               ADMIN · O(1) Costo Histórico
             </span>
           </div>
@@ -164,7 +164,7 @@ export function ReportsDashboardPage() {
       </header>
 
       {/* Barra de Filtros Globales */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Fecha Desde</label>
           <input
@@ -219,7 +219,7 @@ export function ReportsDashboardPage() {
       </div>
 
       {/* KPIs Principales */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Ventas Netas"
           value={formatCurrencyARS(kpis?.total_ventas_netas ?? 0)}
@@ -260,12 +260,12 @@ export function ReportsDashboardPage() {
       </div>
 
       {/* Gráficos Recharts: Serie Diaria + Medios de Pago */}
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <BarChart3 className="h-4 w-4 text-emerald-600" />
+                <BarChart3 className="h-4 w-4 shrink-0 text-emerald-600" />
                 Ventas Netas vs. Costo Histórico y Ganancia por Día
               </h2>
               <p className="text-xs text-slate-500">
@@ -276,7 +276,7 @@ export function ReportsDashboardPage() {
           <SalesAndProfitChart data={summaryQuery.data?.serie_diaria ?? []} />
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
           <div className="mb-4">
             <h2 className="text-sm font-bold text-slate-900">Desglose por Medio de Pago</h2>
             <p className="text-xs text-slate-500">
@@ -288,8 +288,8 @@ export function ReportsDashboardPage() {
       </div>
 
       {/* Ranking Top Productos + Stock Crítico */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Top Productos Más Vendidos y Rentabilidad
@@ -301,30 +301,30 @@ export function ReportsDashboardPage() {
 
           <TopProductsChart data={topProducts} />
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-xs">
+          <div className="w-full overflow-x-auto">
+            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-xs">
               <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-3 py-2">Producto</th>
-                  <th className="px-3 py-2 text-right">Unid.</th>
-                  <th className="px-3 py-2 text-right">Facturado</th>
-                  <th className="px-3 py-2 text-right">Ganancia</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Unid.</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Facturado</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Ganancia</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {topProducts.map((p) => (
                   <tr key={p.producto_id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2">
+                    <td className="min-w-[140px] px-3 py-2">
                       <p className="font-bold text-slate-900">{p.nombre}</p>
                       <span className="text-[11px] text-slate-500">{p.categoria_nombre}</span>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-700">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold tabular-nums text-slate-700">
                       {Number(p.unidades_vendidas)}
                     </td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-800">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-800">
                       {formatCurrencyARS(p.ingresos_netos)}
                     </td>
-                    <td className="px-3 py-2 text-right font-extrabold text-emerald-700">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-extrabold tabular-nums text-emerald-700">
                       {formatCurrencyARS(p.ganancia_bruta)}{' '}
                       <span className="text-[10px] font-normal text-slate-500">
                         ({p.margen_porcentaje}%)
@@ -344,13 +344,13 @@ export function ReportsDashboardPage() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
+        <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <h2 className="text-sm font-bold text-slate-900">
                 Top 10 Productos con Stock Crítico o Negativo
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs tabular-nums text-slate-500">
                 Total activos: {stock?.total_productos_activos ?? 0} · Ganancia potencial en
                 góndola: {formatCurrencyARS(stock?.ganancia_potencial_stock ?? 0)}
               </p>
@@ -358,34 +358,34 @@ export function ReportsDashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/inventory')}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="shrink-0 self-start whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:self-auto"
             >
               Ir a Inventario
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-xs">
+          <div className="w-full overflow-x-auto">
+            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-xs">
               <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-3 py-2">EAN / Producto</th>
-                  <th className="px-3 py-2 text-right">Stock Actual</th>
-                  <th className="px-3 py-2 text-right">Mín / Ideal</th>
-                  <th className="px-3 py-2 text-right">Costo Unit.</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Stock Actual</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Mín / Ideal</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right">Costo Unit.</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {(stock?.top_stock_critico ?? []).map((item) => (
                   <tr key={item.producto_id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2">
+                    <td className="min-w-[140px] px-3 py-2">
                       <p className="font-bold text-slate-900">{item.nombre}</p>
                       <span className="font-mono text-[11px] text-slate-500">
                         {item.codigo_barras}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono font-bold ${
+                        className={`rounded-full px-2 py-0.5 font-mono font-bold tabular-nums ${
                           item.stock_actual < 0
                             ? 'bg-rose-100 text-rose-800'
                             : item.stock_actual === 0
@@ -396,10 +396,10 @@ export function ReportsDashboardPage() {
                         {Number(item.stock_actual)}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-slate-600">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-slate-600">
                       {Number(item.stock_minimo)} / {Number(item.stock_ideal)}
                     </td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-800">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-800">
                       {formatCurrencyARS(item.precio_costo)}
                     </td>
                   </tr>

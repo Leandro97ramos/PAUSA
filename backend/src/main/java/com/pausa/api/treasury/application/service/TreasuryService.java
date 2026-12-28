@@ -228,6 +228,14 @@ public class TreasuryService implements TreasuryUseCase, ShiftTreasuryPort {
         return new MovementItemView(saved, tipoNombre);
     }
 
+    @Override
+    public PagedMovementsView listMovements(MovementSearchFilter filter, int page, int size) {
+        Long companyId = currentUserPort.getCurrentCompanyId();
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        return cashMovementRepository.searchMovements(companyId, filter, safePage, safeSize);
+    }
+
     private TheoreticalCashCalculator.CashComponents buildCashComponents(CashSession session) {
         BigDecimal ingresosManuales = cashMovementRepository.sumByCajaSesionIdAndEsIngreso(session.id(), true);
         BigDecimal egresosManuales = cashMovementRepository.sumByCajaSesionIdAndEsIngreso(session.id(), false);

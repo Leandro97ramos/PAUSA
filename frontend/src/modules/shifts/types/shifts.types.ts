@@ -130,6 +130,9 @@ export interface CloseShiftResponse {
 
 export interface ShiftHistoryItem {
   turno_id: number;
+  jornada_id?: number | null;
+  turno_anterior_id?: number | null;
+  saldo_heredado?: number | null;
   user_id: number;
   empleado_id?: number | null;
   empleado_nombre?: string | null;
@@ -154,4 +157,14 @@ export interface PagedShiftHistoryResponse {
   size: number;
   totalElements: number;
   totalPages: number;
+}
+
+export interface BusinessDaysFilterParams {
+  jornadaId?: number;
+  turnoId?: number;
+  estado?: 'TODAS' | 'ABIERTA' | 'CERRADA';
+  empleadoId?: number;
+  desde?: string;
+  hasta?: string;
+  soloConDiferencia?: boolean;
 }

@@ -1,5 +1,6 @@
 package com.pausa.api.treasury.infrastructure.adapter.in.web;
 
+import com.pausa.api.shared.domain.exception.DomainException;
 import com.pausa.api.treasury.domain.port.in.TreasuryUseCase;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -12,6 +13,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @RestController
@@ -123,9 +128,128 @@ public class TreasuryController {
         }
     }
 
+    public record MovementHistoryItemResponse(
+            Long id,
+            String origen,
+            String tipo,
+            Long caja_sesion_id,
+            Long turno_id,
+            Long jornada_id,
+            Long user_id,
+            Long empleado_id,
+            String empleado_nombre,
+            Boolean es_ingreso,
+            BigDecimal monto,
+            String destino,
+            String descripcion,
+            Long tipo_movimiento_config_id,
+            String tipo_movimiento_nombre,
+            String referencia_externa,
+            String sync_status,
+            Instant fecha_movimiento
+    ) {
+        static MovementHistoryItemResponse from(TreasuryUseCase.MovementHistoryItemView v) {
+            return new MovementHistoryItemResponse(
+                    v.id(),
+                    v.origen(),
+                    v.tipo(),
+                    v.cajaSesionId(),
+                    v.turnoId(),
+                    v.jornadaId(),
+                    v.userId(),
+                    v.empleadoId(),
+                    v.empleadoNombre(),
+                    v.esIngreso(),
+                    v.monto(),
+                    v.destino(),
+                    v.descripcion(),
+                    v.tipoMovimientoConfigId(),
+                    v.tipoMovimientoNombre(),
+                    v.referenciaExterna(),
+                    v.syncStatus(),
+                    v.fechaMovimiento()
+            );
+        }
+    }
+
+    public record PagedCashMovementsResponse(
+            List<MovementHistoryItemResponse> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages,
+            BigDecimal total_ingresos,
+            BigDecimal total_egresos,
+            BigDecimal total_retiros_caja_fuerte,
+            BigDecimal saldo_neto
+    ) {
+    }
+
     @GetMapping("/caja-actual")
     public ResponseEntity<CashDashboardResponse> getCurrentCash() {
         return ResponseEntity.ok(CashDashboardResponse.from(treasuryUseCase.getCurrentCashDashboard()));
+    }
+
+    @GetMapping("/movimientos")
+    public ResponseEntity<PagedCashMovementsResponse> listMovements(
+            @RequestParam(required = false) Long turnoId,
+            @RequestParam(required = false) Long jornadaId,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta,
+            @RequestParam(required = false) String tipo,
+            @RequestParam(defaultValue = "true") boolean incluirRetiros,
+            @RequestParam(required = false) String destino,
+            @RequestParam(required = false) Long tipoMovimientoConfigId,
+            @RequestParam(required = false) Long empleadoId,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        var paged = treasuryUseCase.listMovements(
+                new TreasuryUseCase.MovementSearchFilter(
+                        turnoId,
+                        jornadaId,
+                        parseBoundaryInstant(desde, false),
+                        parseBoundaryInstant(hasta, true),
+                        tipo,
+                        incluirRetiros,
+                        destino,
+                        tipoMovimientoConfigId,
+                        empleadoId,
+                        q
+                ),
+                page,
+                size
+        );
+        return ResponseEntity.ok(new PagedCashMovementsResponse(
+                paged.items().stream().map(MovementHistoryItemResponse::from).toList(),
+                paged.page(),
+                paged.size(),
+                paged.totalElements(),
+                paged.totalPages(),
+                paged.totalIngresos(),
+                paged.totalEgresos(),
+                paged.totalRetirosCajaFuerte(),
+                paged.saldoNeto()
+        ));
+    }
+
+    private static Instant parseBoundaryInstant(String raw, boolean endOfDay) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        try {
+            if (trimmed.length() == 10) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return endOfDay
+                        ? date.atTime(LocalTime.of(23, 59, 59, 999_000_000)).toInstant(ZoneOffset.UTC)
+                        : date.atStartOfDay().toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new DomainException("CAJ_INVALID_DATE_FORMAT", "Formato de fecha inválido: " + trimmed) {};
+        }
     }
 
     @PostMapping("/movimientos")

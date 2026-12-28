@@ -30,8 +30,8 @@ export function SalesAndProfitChart({ data }: { data: DailySalesPointDto[] }) {
   }
 
   return (
-    <div className="h-72 w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-72 w-full min-w-0">
+      <ResponsiveContainer width="100%" height={288} minWidth={0}>
         <BarChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis dataKey="fecha" tick={{ fontSize: 11, fill: '#475569' }} />
@@ -85,9 +85,9 @@ export function PaymentMethodsChart({ data }: { data: PaymentMethodBreakdownDto[
   }));
 
   return (
-    <div className="grid items-center gap-4 md:grid-cols-2">
-      <div className="h-60 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+    <div className="grid min-w-0 grid-cols-1 items-center gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <div className="h-60 w-full min-w-0">
+        <ResponsiveContainer width="100%" height={240} minWidth={0}>
           <PieChart>
             <Pie
               data={chartData}
@@ -111,25 +111,25 @@ export function PaymentMethodsChart({ data }: { data: PaymentMethodBreakdownDto[
         </ResponsiveContainer>
       </div>
 
-      <ul className="space-y-2 text-xs">
+      <ul className="min-w-0 space-y-2 text-xs">
         {data.map((m, idx) => (
           <li
             key={m.metodo_pago_config_id}
-            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+            className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span
-                className="h-3 w-3 rounded-full"
+                className="h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
               />
-              <div>
-                <p className="font-bold text-slate-800">{m.nombre}</p>
-                <span className="text-[11px] text-slate-500">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-slate-800">{m.nombre}</p>
+                <span className="text-[11px] tabular-nums text-slate-500">
                   {m.cantidad_operaciones} op. · {m.porcentaje}%
                 </span>
               </div>
             </div>
-            <span className="font-extrabold text-slate-900">
+            <span className="shrink-0 whitespace-nowrap font-extrabold tabular-nums text-slate-900">
               {formatCurrencyARS(m.total_recaudado)}
             </span>
           </li>
@@ -149,18 +149,18 @@ export function TopProductsChart({ data }: { data: TopProductRankingDto[] }) {
   }
 
   const topSlice = data.slice(0, 7).map((p) => ({
-    nombre: p.nombre.length > 20 ? `${p.nombre.slice(0, 20)}…` : p.nombre,
+    nombre: p.nombre.length > 16 ? `${p.nombre.slice(0, 16)}…` : p.nombre,
     ingresos_netos: Number(p.ingresos_netos),
     ganancia_bruta: Number(p.ganancia_bruta),
   }));
 
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-64 w-full min-w-0">
+      <ResponsiveContainer width="100%" height={256} minWidth={0}>
         <BarChart
           data={topSlice}
           layout="vertical"
-          margin={{ top: 5, right: 16, left: 8, bottom: 5 }}
+          margin={{ top: 5, right: 16, left: 4, bottom: 5 }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis
@@ -171,7 +171,7 @@ export function TopProductsChart({ data }: { data: TopProductRankingDto[] }) {
           <YAxis
             type="category"
             dataKey="nombre"
-            width={130}
+            width={112}
             tick={{ fontSize: 11, fill: '#334155' }}
           />
           <Tooltip

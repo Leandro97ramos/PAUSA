@@ -269,4 +269,55 @@ class BusinessDayServiceTest {
         assertEquals(new BigDecimal("-100.0000"), summary.diferenciaAcumulada());
         assertEquals(new BigDecimal("3000.0000"), summary.totalRetirosCajaFuerte());
     }
+
+    @Test
+    void listBusinessDays_filtersByEstadoEmpleadoAndSoloConDiferencia() {
+        BusinessDay openExact = new BusinessDay(101L, 1L, 10L, null, 20L, null,
+                Instant.parse("2026-12-27T08:00:00Z"), null, new BigDecimal("1000.0000"), null,
+                BusinessDay.BusinessDayStatus.ABIERTA, null);
+        BusinessDay closedWithDiff = new BusinessDay(100L, 1L, 10L, 10L, 20L, 30L,
+                Instant.parse("2026-12-26T08:00:00Z"), Instant.parse("2026-12-26T22:00:00Z"),
+                new BigDecimal("1000.0000"), new BigDecimal("950.0000"),
+                BusinessDay.BusinessDayStatus.CERRADA, null);
+
+        Shift sOpen = new Shift(201L, 1L, 10L, 20L, 1L, 101L, null, null,
+                Instant.parse("2026-12-27T08:00:00Z"), null, Shift.ShiftStatus.ABIERTO, null);
+        Shift sClosed = new Shift(200L, 1L, 10L, 30L, 1L, 100L, null, null,
+                Instant.parse("2026-12-26T08:00:00Z"), Instant.parse("2026-12-26T22:00:00Z"), Shift.ShiftStatus.CERRADO, null);
+
+        when(businessDayRepository.findAllByCompanyIdOrderByFechaAperturaDesc(1L))
+                .thenReturn(List.of(openExact, closedWithDiff));
+        lenient().when(shiftRepository.findAllByJornadaIdOrderByFechaAperturaAsc(101L)).thenReturn(List.of(sOpen));
+        lenient().when(shiftRepository.findAllByJornadaIdOrderByFechaAperturaAsc(100L)).thenReturn(List.of(sClosed));
+        lenient().when(shiftTreasuryPort.findByTurnoId(201L)).thenReturn(Optional.of(
+                new ShiftTreasuryPort.CashSessionSnapshot(301L, 201L, new BigDecimal("1000"), new BigDecimal("1000"), new BigDecimal("1000"), BigDecimal.ZERO, "ABIERTA")));
+        lenient().when(shiftTreasuryPort.findByTurnoId(200L)).thenReturn(Optional.of(
+                new ShiftTreasuryPort.CashSessionSnapshot(300L, 200L, new BigDecimal("1000"), new BigDecimal("1000"), new BigDecimal("950"), new BigDecimal("-50"), "DESCUADRADA")));
+        lenient().when(consolidationPort.calculateMetrics(eq(1L), any())).thenReturn(
+                new JornadaConsolidationPort.JornadaMetrics(List.of(), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L));
+
+        // Filtro estado ABIERTA
+        var onlyOpen = service.listBusinessDays(new ManageBusinessDayUseCase.BusinessDaySearchFilter(
+                null, null, "ABIERTA", null, null, null, false));
+        assertEquals(1, onlyOpen.size());
+        assertEquals(101L, onlyOpen.get(0).jornada().id());
+
+        // Filtro empleadoId = 30L
+        var onlyEmp30 = service.listBusinessDays(new ManageBusinessDayUseCase.BusinessDaySearchFilter(
+                null, null, null, 30L, null, null, false));
+        assertEquals(1, onlyEmp30.size());
+        assertEquals(100L, onlyEmp30.get(0).jornada().id());
+
+        // Filtro soloConDiferencia = true
+        var onlyDiff = service.listBusinessDays(new ManageBusinessDayUseCase.BusinessDaySearchFilter(
+                null, null, null, null, null, null, true));
+        assertEquals(1, onlyDiff.size());
+        assertEquals(100L, onlyDiff.get(0).jornada().id());
+
+        // Filtro por turnoId = 201L
+        var onlyShift201 = service.listBusinessDays(new ManageBusinessDayUseCase.BusinessDaySearchFilter(
+                null, 201L, null, null, null, null, false));
+        assertEquals(1, onlyShift201.size());
+        assertEquals(101L, onlyShift201.get(0).jornada().id());
+    }
 }

@@ -104,13 +104,13 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2">
-            <RotateCcw className="h-5 w-5 text-rose-600" />
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <RotateCcw className="h-5 w-5 shrink-0 text-rose-600" />
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold text-slate-900">
                 Devolución / Anulación de Venta #{saleId}
               </h2>
               <p className="text-xs text-slate-500">
@@ -121,7 +121,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-5 w-5" />
           </button>
@@ -130,7 +130,8 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
         {isLoading || !sale ? (
           <div className="p-8 text-center text-sm text-slate-500">Cargando detalle de venta...</div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-6">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {errorMsg && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                 {errorMsg}
@@ -187,7 +188,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
             </label>
 
             {/* Selección por ítem */}
-            <div className="overflow-hidden rounded-lg border border-slate-200">
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                   <tr>
@@ -280,18 +281,20 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
               />
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
               <div>
                 <span className="text-xs text-slate-500">Total a Reintegrar</span>
                 <p className="text-lg font-extrabold text-rose-700">
                   {formatCurrencyARS(totalRefund)}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancelar
                 </button>

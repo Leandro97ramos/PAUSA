@@ -38,6 +38,7 @@ export interface PosCartItem {
   producto_id: number | null;
   codigo_barras?: string;
   nombre: string;
+  imagen_url?: string | null;
   es_rapido: boolean;
   nro_lista: number;
   cantidad: number;
@@ -116,12 +117,17 @@ export interface SaleReturnRecord {
 export interface SaleRecord {
   id: number;
   turno_id: number;
+  jornada_id?: number | null;
   user_id: number;
+  empleado_id?: number | null;
+  empleado_nombre?: string | null;
   cliente_id: number | null;
+  cliente_nombre?: string | null;
   nro_comprobante: string | null;
   total: number;
   estado: 'CONFIRMADA' | 'DEVUELTA_PARCIAL' | 'ANULADA';
   fecha: string;
+  tiene_f10?: boolean;
   items: SaleItemRecord[];
   pagos: SalePaymentRecord[];
   devoluciones: SaleReturnRecord[];
@@ -139,6 +145,23 @@ export interface PagedSalesResponse {
   size: number;
   totalElements: number;
   totalPages: number;
+  totalMonto?: number;
+}
+
+export interface SalesHistoryFilterParams {
+  soloTurnoActual?: boolean;
+  turnoId?: number;
+  jornadaId?: number;
+  empleadoId?: number;
+  metodoPagoId?: number;
+  estado?: string;
+  q?: string;
+  conDevolucion?: boolean;
+  conF10?: boolean;
+  desde?: string;
+  hasta?: string;
+  page?: number;
+  size?: number;
 }
 
 export interface QuickSaleImputationRecord {
