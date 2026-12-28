@@ -183,7 +183,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
             }`}
           >
             <Zap className="h-3.5 w-3.5" />
-            Con F10
+            Con art. rápido
           </button>
         </div>
       </div>
@@ -243,7 +243,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
                       )}
                       {sale.tiene_f10 && (
                         <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                          F10
+                          art. rápido
                         </span>
                       )}
                     </div>

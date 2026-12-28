@@ -131,7 +131,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                               <span>{item.nombre}</span>
                               {item.es_rapido && (
                                 <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                                  F10
+                                  art. rápido
                                 </span>
                               )}
                             </td>
@@ -232,7 +232,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
                   >
                     <Zap className="h-3.5 w-3.5" />
-                    Conciliar F10
+                    Conciliar art. rápido
                   </button>
                 )}
               </div>

@@ -169,7 +169,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
                   <option value="TODOS">Estado: Todos</option>
                   <option value="CONFIRMADA">Confirmadas</option>
                   <option value="DEVUELTAS">Devueltas</option>
-                  <option value="CON_F10">Con F10</option>
+                  <option value="CON_F10">Con art. rápido</option>
                 </select>
               </div>
             </div>
@@ -214,7 +214,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
                         {sale.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}
                         {sale.tiene_f10 && (
                           <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                            F10
+                            art. rápido
                           </span>
                         )}
                       </td>
