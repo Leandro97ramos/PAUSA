@@ -208,9 +208,9 @@ export function PosProductAutocomplete({
   const isLoadingDropdown = showDropdown && (isWaitingDebounce || isFetching);
 
   return (
-    <div ref={containerRef} className="relative flex-1">
-      <form onSubmit={(e) => void handleSubmit(e)} className="relative flex gap-2">
-        <div className="relative flex-1">
+    <div ref={containerRef} className="relative min-w-0 flex-1">
+      <form onSubmit={(e) => void handleSubmit(e)} className="relative flex min-w-0 gap-2">
+        <div className="relative min-w-0 flex-1">
           <Barcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input
             ref={inputRef}
@@ -244,7 +244,7 @@ export function PosProductAutocomplete({
         <button
           type="submit"
           disabled={isSubmittingExact}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+          className="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
         >
           Agregar
         </button>
@@ -264,7 +264,7 @@ export function PosProductAutocomplete({
           ) : (
             <>
               {/* Encabezado compacto con toggle Lista / Grilla (Variantes con imagen) */}
-              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-3.5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/90 px-3 py-2 sm:px-3.5">
                 <span className="text-[11px] font-medium text-slate-500">
                   {items.length} {items.length === 1 ? 'resultado' : 'resultados'}
                   {data && data.totalElements > items.length
@@ -318,7 +318,7 @@ export function PosProductAutocomplete({
                   ref={listRef}
                   id="pos-autocomplete-listbox"
                   role="listbox"
-                  className="max-h-96 divide-y divide-slate-100 overflow-y-auto"
+                  className="max-h-72 divide-y divide-slate-100 overflow-y-auto sm:max-h-96"
                 >
                   {items.map((item, idx) => {
                     const isHighlighted = idx === highlightedIndex;
@@ -338,7 +338,7 @@ export function PosProductAutocomplete({
                           e.preventDefault();
                           handleChooseProduct(item);
                         }}
-                        className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left transition-colors ${
+                        className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:gap-3 sm:px-4 ${
                           isHighlighted ? 'bg-emerald-50' : 'hover:bg-slate-50'
                         }`}
                       >
@@ -398,7 +398,7 @@ export function PosProductAutocomplete({
                   ref={gridRef}
                   id="pos-autocomplete-listbox"
                   role="listbox"
-                  className="grid max-h-[28rem] grid-cols-2 gap-2.5 overflow-y-auto p-3 sm:grid-cols-3 md:grid-cols-4"
+                  className="grid max-h-80 grid-cols-2 gap-2.5 overflow-y-auto p-3 sm:max-h-[28rem] sm:grid-cols-3 md:grid-cols-4"
                 >
                   {items.map((item, idx) => {
                     const isHighlighted = idx === highlightedIndex;

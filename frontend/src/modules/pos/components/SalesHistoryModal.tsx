@@ -53,14 +53,14 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <ReceiptText className="h-5 w-5 text-emerald-600" />
-              <h2 className="text-lg font-bold text-slate-900">Historial de Ventas y Devoluciones</h2>
+      <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+        <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <ReceiptText className="h-5 w-5 shrink-0 text-emerald-600" />
+              <h2 className="truncate text-lg font-bold text-slate-900">Historial de Ventas y Devoluciones</h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleOpenFullHistory}
@@ -72,14 +72,14 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
           </div>
 
-          <div className="space-y-2.5 border-b border-slate-200 bg-slate-50 px-6 py-3">
+          <div className="shrink-0 space-y-2.5 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
                 <button
@@ -175,7 +175,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-auto">
             {isLoading ? (
               <div className="p-8 text-center text-sm text-slate-500">Cargando ventas...</div>
             ) : (
@@ -264,7 +264,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-2.5 text-xs text-slate-600">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600 sm:px-6">
               <span>
                 Página {page + 1} de {totalPages}
               </span>

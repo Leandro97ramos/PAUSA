@@ -28,10 +28,4 @@ export const authService = {
   me: () => apiGet<AuthUser>('/api/v1/auth/me'),
 
   listOperators: () => apiGet<OperatorItem[]>('/api/v1/auth/operadores'),
-
-  quickSwitch: (targetUserId: number, credential?: string) =>
-    apiPost<AuthTokenResponse>('/api/v1/auth/cambio-rapido', {
-      target_user_id: targetUserId,
-      credential: credential || undefined,
-    }),
 };

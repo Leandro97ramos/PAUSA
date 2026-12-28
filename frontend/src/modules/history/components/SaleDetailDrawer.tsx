@@ -24,10 +24,10 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
   return (
     <>
       <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/50">
-        <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
+        <div className="flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold text-slate-900">
                 Detalle de Venta #{saleId}
               </h2>
               {sale?.nro_comprobante && (
@@ -40,13 +40,13 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
               type="button"
               onClick={onClose}
               aria-label="Cerrar detalle de venta"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
             {isLoading ? (
               <div className="py-12 text-center text-sm text-slate-500">
                 Cargando detalle de venta...
@@ -58,7 +58,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
             ) : (
               <div className="space-y-6">
                 {/* Resumen cabecera */}
-                <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2 md:grid-cols-3">
                   <div>
                     <span className="text-slate-500">Fecha / Hora</span>
                     <p className="mt-0.5 font-semibold text-slate-900">
@@ -213,7 +213,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
           </div>
 
           {sale && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
               <div className="flex flex-wrap gap-2">
                 {sale.estado !== 'ANULADA' && (
                   <button

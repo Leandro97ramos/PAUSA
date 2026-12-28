@@ -34,12 +34,12 @@ export function ShiftHistoryPage() {
   const businessDays = businessDaysQuery.data ?? [];
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">Jornadas y Turnos</h1>
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+    <div className="min-w-0 space-y-5">
+      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Jornadas y Turnos</h1>
+            <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+T
             </span>
           </div>
@@ -102,7 +102,7 @@ export function ShiftHistoryPage() {
                 <p className="text-xs text-emerald-800">
                   Operador actual: <strong>{currentShift.empleado_nombre ?? currentShift.usuario}</strong> · Tiempo del turno:{' '}
                   <strong>{currentShift.horas_transcurridas} hs</strong> · Fondo turno:{' '}
-                  <strong>{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
+                  <strong className="tabular-nums">{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
                 </p>
               </div>
             </div>
@@ -120,7 +120,7 @@ export function ShiftHistoryPage() {
                 </h2>
                 <p className="text-xs text-emerald-800">
                   Operador: <strong>{currentShift.empleado_nombre ?? currentShift.usuario}</strong> · Fondo inicial:{' '}
-                  <strong>{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
+                  <strong className="tabular-nums">{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
                 </p>
               </div>
             </div>
@@ -129,14 +129,14 @@ export function ShiftHistoryPage() {
             </span>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-amber-950">Día comercial cerrado</h2>
               <p className="text-xs text-amber-800">
                 Presioná <strong>Iniciar Día</strong> para abrir la jornada, el primer turno y la caja.
               </p>
             </div>
-            <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-900">
+            <span className="shrink-0 rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-900">
               CERRADO
             </span>
           </div>
@@ -144,11 +144,11 @@ export function ShiftHistoryPage() {
       </section>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200">
+      <div className="flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200">
         <button
           type="button"
           onClick={() => setTab('jornadas')}
-          className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${
+          className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition ${
             tab === 'jornadas'
               ? 'border-emerald-600 text-emerald-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -159,7 +159,7 @@ export function ShiftHistoryPage() {
         <button
           type="button"
           onClick={() => setTab('turnos')}
-          className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${
+          className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition ${
             tab === 'turnos'
               ? 'border-emerald-600 text-emerald-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -171,13 +171,13 @@ export function ShiftHistoryPage() {
           <button
             type="button"
             onClick={() => setTab('empleados')}
-            className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition ${
               tab === 'empleados'
                 ? 'border-emerald-600 text-emerald-700'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Users className="h-4 w-4" />
+            <Users className="h-4 w-4 shrink-0" />
             Empleados
           </button>
         )}
@@ -229,16 +229,16 @@ export function ShiftHistoryPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4 text-xs">
-                      <div className="text-right">
+                      <div className="text-left sm:text-right">
                         <span className="block text-slate-500">Ventas</span>
-                        <span className="font-bold text-emerald-700">
+                        <span className="font-bold tabular-nums text-emerald-700">
                           {formatCurrencyARS(totalVentas)}
                         </span>
                       </div>
-                      <div className="text-right">
+                      <div className="text-left sm:text-right">
                         <span className="block text-slate-500">Dif. Acum.</span>
                         <span
-                          className={`font-bold ${
+                          className={`font-bold tabular-nums ${
                             summary.diferencia_acumulada === 0
                               ? 'text-emerald-700'
                               : summary.diferencia_acumulada > 0
@@ -250,7 +250,7 @@ export function ShiftHistoryPage() {
                         </span>
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold ${
                           summary.jornada.estado === 'ABIERTA'
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-slate-100 text-slate-700'
@@ -276,7 +276,7 @@ export function ShiftHistoryPage() {
       {/* Tab: Turnos */}
       {tab === 'turnos' && (
         <>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             {isLoading ? (
               <div className="p-6 text-sm text-slate-500">Cargando historial de turnos...</div>
             ) : isError ? (
@@ -284,40 +284,40 @@ export function ShiftHistoryPage() {
                 {error instanceof Error ? error.message : 'Error al cargar historial'}
               </div>
             ) : (
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <table className="min-w-[740px] w-full divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
                   <tr>
-                    <th className="px-4 py-3"># Turno</th>
-                    <th className="px-4 py-3">Operador / Tipo</th>
-                    <th className="px-4 py-3">Apertura / Cierre</th>
-                    <th className="px-4 py-3 text-right">Fondo Inicial</th>
-                    <th className="px-4 py-3 text-right">Teórico vs. Real</th>
-                    <th className="px-4 py-3 text-right">Diferencia</th>
-                    <th className="px-4 py-3 text-center">Estado Caja</th>
+                    <th className="whitespace-nowrap px-4 py-3"># Turno</th>
+                    <th className="whitespace-nowrap px-4 py-3">Operador / Tipo</th>
+                    <th className="whitespace-nowrap px-4 py-3">Apertura / Cierre</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Fondo Inicial</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Teórico vs. Real</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Diferencia</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-center">Estado Caja</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((item) => (
                     <tr key={item.turno_id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-slate-700">
                         #{item.turno_id}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <p className="font-semibold text-slate-900">{item.empleado_nombre ?? item.usuario}</p>
                         <p className="text-xs text-slate-500">
                           {item.tipo_turno} ({item.duracion_horas} hs)
                         </p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
                         <div>Ap: {new Date(item.fecha_apertura).toLocaleString('es-AR')}</div>
                         {item.fecha_cierre && (
                           <div>Ci: {new Date(item.fecha_cierre).toLocaleString('es-AR')}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-800">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-800">
                         {item.saldo_inicial != null ? formatCurrencyARS(item.saldo_inicial) : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right text-xs text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-slate-700">
                         {item.saldo_final_teorico != null && item.saldo_final_real != null ? (
                           <>
                             <div>Teo: {formatCurrencyARS(item.saldo_final_teorico)}</div>
@@ -327,7 +327,7 @@ export function ShiftHistoryPage() {
                           'En curso'
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                         {item.diferencia != null ? (
                           <span
                             className={
@@ -344,7 +344,7 @@ export function ShiftHistoryPage() {
                           '—'
                         )}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="whitespace-nowrap px-4 py-3 text-center">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             item.estado_caja === 'CERRADA'
@@ -372,7 +372,7 @@ export function ShiftHistoryPage() {
           </div>
 
           {data && data.totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <span>
                 Página {data.page + 1} de {data.totalPages} ({data.totalElements} turnos)
               </span>

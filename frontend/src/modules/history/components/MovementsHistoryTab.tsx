@@ -96,10 +96,10 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
   const totalPages = data?.totalPages ?? 0;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Filtros de Movimientos */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           <select
             value={tipo}
             onChange={(e) => {
@@ -200,29 +200,29 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
       </div>
 
       {/* Barra resumen */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-3">
           <span className="text-xs font-semibold uppercase text-emerald-800">Total Ingresos</span>
-          <p className="mt-0.5 text-lg font-extrabold text-emerald-900">
+          <p className="mt-0.5 text-lg font-extrabold tabular-nums text-emerald-900">
             +{formatCurrencyARS(data?.total_ingresos ?? 0)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-3">
+        <div className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-3">
           <span className="text-xs font-semibold uppercase text-rose-800">Total Egresos</span>
-          <p className="mt-0.5 text-lg font-extrabold text-rose-900">
+          <p className="mt-0.5 text-lg font-extrabold tabular-nums text-rose-900">
             -{formatCurrencyARS(data?.total_egresos ?? 0)}
           </p>
           {(data?.total_retiros_caja_fuerte ?? 0) > 0 && (
-            <span className="text-[11px] font-medium text-rose-700">
+            <span className="text-[11px] font-medium tabular-nums text-rose-700">
               Incluye retiros a Caja Fuerte: {formatCurrencyARS(data?.total_retiros_caja_fuerte ?? 0)}
             </span>
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-white">
+        <div className="min-w-0 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-white">
           <span className="text-xs font-semibold uppercase text-slate-300">Saldo Neto</span>
-          <p className="mt-0.5 text-lg font-extrabold">
+          <p className="mt-0.5 text-lg font-extrabold tabular-nums">
             {formatCurrencyARS(data?.saldo_neto ?? 0)}
           </p>
           <span className="text-[11px] text-slate-400">
@@ -232,7 +232,7 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
       </div>
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-slate-500">Cargando movimientos...</div>
         ) : isError ? (
@@ -240,25 +240,25 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
             {error instanceof Error ? error.message : 'Error al cargar movimientos'}
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table className="min-w-[760px] w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
               <tr>
-                <th className="px-4 py-3">Fecha / Hora</th>
-                <th className="px-4 py-3">Tipo</th>
-                <th className="px-4 py-3">Destino</th>
-                <th className="px-4 py-3">Motivo</th>
+                <th className="whitespace-nowrap px-4 py-3">Fecha / Hora</th>
+                <th className="whitespace-nowrap px-4 py-3">Tipo</th>
+                <th className="whitespace-nowrap px-4 py-3">Destino</th>
+                <th className="whitespace-nowrap px-4 py-3">Motivo</th>
                 <th className="px-4 py-3">Descripción</th>
-                <th className="px-4 py-3">Empleado</th>
-                <th className="px-4 py-3 text-right">Monto</th>
+                <th className="whitespace-nowrap px-4 py-3">Empleado</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Monto</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((m) => (
                 <tr key={`${m.origen}-${m.id}`} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
                     {new Date(m.fecha_movimiento).toLocaleString('es-AR')}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="whitespace-nowrap px-4 py-3">
                     {m.tipo === 'INGRESO' ? (
                       <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                         INGRESO
@@ -273,13 +273,13 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs font-semibold text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-slate-700">
                     {m.destino ?? '—'}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
                     {m.tipo_movimiento_nombre ?? '—'}
                   </td>
-                  <td className="px-4 py-3 text-xs">
+                  <td className="min-w-[180px] px-4 py-3 text-xs">
                     <p className="font-medium text-slate-900">{m.descripcion}</p>
                     {m.referencia_externa && (
                       <p className="font-mono text-[11px] text-slate-500">
@@ -287,11 +287,11 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-700">
                     {m.empleado_nombre ?? `Usuario #${m.user_id}`}
                   </td>
                   <td
-                    className={`px-4 py-3 text-right font-bold ${
+                    className={`whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums ${
                       m.tipo === 'INGRESO'
                         ? 'text-emerald-700'
                         : m.tipo === 'EGRESO'
@@ -317,7 +317,7 @@ export function MovementsHistoryTab({ scopeState, resetVersion }: MovementsHisto
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <span>
             Página {page + 1} de {totalPages} ({data?.totalElements ?? 0} movimientos)
           </span>

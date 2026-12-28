@@ -242,13 +242,13 @@ export function ConfigManagerPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <Settings2 className="h-6 w-6 text-emerald-700" />
-            <h1 className="text-2xl font-bold text-slate-900">Configuración y Catálogos</h1>
-            <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+    <div className="min-w-0 space-y-5">
+      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <Settings2 className="h-6 w-6 shrink-0 text-emerald-700" />
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Configuración y Catálogos</h1>
+            <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+G
             </span>
           </div>
@@ -259,11 +259,11 @@ export function ConfigManagerPage() {
 
         <Link
           to="/contacts?tab=suppliers"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+          className="inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 sm:self-auto"
         >
-          <Truck className="h-4 w-4 text-emerald-700" />
+          <Truck className="h-4 w-4 shrink-0 text-emerald-700" />
           Administrar Proveedores
-          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
         </Link>
       </header>
 
@@ -273,9 +273,116 @@ export function ConfigManagerPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Panel lateral agrupado por configuracion_tipo */}
-        <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
+        {/* Selector compacto de cabecera para móvil / tablet (< lg) */}
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm lg:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="config-header-mobile-select"
+              className="text-xs font-bold uppercase tracking-wider text-slate-700"
+            >
+              Catálogo / Sección
+            </label>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewHeaderForm((prev) => !prev);
+                  setFeedback(null);
+                  if (!newHeaderTipoId && configTypes.length > 0) {
+                    const firstCat = configTypes.find((t) => t.esCatalogo) ?? configTypes[0];
+                    setNewHeaderTipoId(firstCat.id);
+                  }
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+                Nueva
+              </button>
+            )}
+          </div>
+
+          <select
+            id="config-header-mobile-select"
+            value={selectedHeader}
+            onChange={(e) => handleSelectHeader(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+          >
+            {groupedHeaders.map((group) => (
+              <optgroup key={group.typeCode} label={group.typeLabel}>
+                {group.items.map((h) => (
+                  <option key={h.id} value={h.codigo}>
+                    {h.nombre}
+                    {!h.esCatalogo ? ' (Admin)' : ''}
+                  </option>
+                ))}
+                {group.typeCode === 'TURNOS' && isAdmin && (
+                  <option value="EMPLEADOS">Empleados (Admin)</option>
+                )}
+              </optgroup>
+            ))}
+          </select>
+
+          {isAdmin && showNewHeaderForm && (
+            <form
+              onSubmit={handleCreateHeader}
+              className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                Nueva cabecera (ADMIN)
+              </p>
+              <select
+                required
+                value={newHeaderTipoId}
+                onChange={(e) =>
+                  setNewHeaderTipoId(e.target.value ? Number(e.target.value) : '')
+                }
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="">Seleccionar tipo...</option>
+                {configTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {CONFIG_TYPE_LABELS[t.nombre] ?? t.nombre} ({t.nombre})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                value={newHeaderName}
+                onChange={(e) => setNewHeaderName(e.target.value)}
+                placeholder="Nombre (ej. Sectores)"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={newHeaderCode}
+                onChange={(e) => setNewHeaderCode(e.target.value)}
+                placeholder="Código opcional (UPPER_SNAKE)"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-emerald-500 focus:outline-none"
+              />
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowNewHeaderForm(false)}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={createHeaderMutation.isPending}
+                  className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {createHeaderMutation.isPending ? 'Creando...' : 'Crear'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Panel lateral agrupado por configuracion_tipo (>= lg) */}
+        <aside className="hidden space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:block">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
               Catálogos por Grupo
@@ -422,7 +529,7 @@ export function ConfigManagerPage() {
         </aside>
 
         {/* Panel derecho: Empleados, Parámetros de Sistema o Catálogo */}
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+        <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
           {isEmployeesSection && isAdmin ? (
             <EmployeesManager />
           ) : isSystemSection ? (
@@ -441,10 +548,10 @@ export function ConfigManagerPage() {
                     key={param.id}
                     className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 p-4"
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{param.nombre}</p>
                       <p className="font-mono text-xs text-slate-500">{param.codigo}</p>
-                      <pre className="mt-1 rounded bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded bg-slate-50 px-2 py-1 text-xs text-slate-700">
                         {JSON.stringify(param.atributos ?? {})}
                       </pre>
                     </div>
@@ -531,7 +638,7 @@ export function ConfigManagerPage() {
                 className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5"
               >
                 <div className="flex flex-wrap items-end gap-2.5">
-                  <div className="min-w-[200px] flex-1">
+                  <div className="w-full min-w-[180px] sm:w-auto sm:flex-1">
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                       Nombre *
                     </label>
@@ -546,7 +653,7 @@ export function ConfigManagerPage() {
                   </div>
 
                   {!isTypedHeader && (
-                    <div className="min-w-[200px] flex-1">
+                    <div className="w-full min-w-[180px] sm:w-auto sm:flex-1">
                       <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                         Descripción (opcional)
                       </label>
@@ -586,16 +693,16 @@ export function ConfigManagerPage() {
                   Todavía no hay ítems cargados en este catálogo.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                <div className="w-full overflow-x-auto">
+                  <table className="min-w-[560px] w-full text-left text-sm">
                     <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                       <tr>
-                        <th className="py-2">Nombre</th>
-                        <th className="py-2">Código</th>
-                        <th className="py-2">
+                        <th className="px-2.5 py-2">Nombre</th>
+                        <th className="whitespace-nowrap px-2.5 py-2">Código</th>
+                        <th className="px-2.5 py-2">
                           {isTypedHeader ? 'Configuración' : 'Descripción'}
                         </th>
-                        <th className="py-2 text-right">Acciones</th>
+                        <th className="whitespace-nowrap px-2.5 py-2 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -608,7 +715,7 @@ export function ConfigManagerPage() {
 
                         return (
                           <tr key={item.id} className={!item.visible ? 'opacity-55' : ''}>
-                            <td className="py-2.5 pr-2 font-medium text-slate-900">
+                            <td className="px-2.5 py-2.5 font-medium text-slate-900">
                               {isEditingRow ? (
                                 <input
                                   type="text"
@@ -640,10 +747,10 @@ export function ConfigManagerPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 pr-2 font-mono text-xs text-slate-500">
+                            <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs text-slate-500">
                               {item.codigo}
                             </td>
-                            <td className="py-2.5 pr-2 text-xs text-slate-600">
+                            <td className="px-2.5 py-2.5 text-xs text-slate-600">
                               {isEditingRow ? (
                                 isTypedHeader ? (
                                   <ConfigAttributeInputs
@@ -665,7 +772,7 @@ export function ConfigManagerPage() {
                                 <span>{formatConfigAttributeSummary(selectedHeader, item)}</span>
                               )}
                             </td>
-                            <td className="py-2.5 text-right">
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
                                 {isEditingRow ? (
                                   <>

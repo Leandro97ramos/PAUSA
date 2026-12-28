@@ -124,16 +124,16 @@ export function EmployeesManager() {
   const items = employeesQuery.data ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h3 className="text-base font-bold text-slate-900">Empleados / Operadores de Sucursal</h3>
           <p className="text-xs text-slate-500">
             Operadores de mostrador de esta sucursal. Rotan en los turnos sin cerrar la sesión del kiosco.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setIncludeHidden((v) => !v)}
@@ -178,7 +178,7 @@ export function EmployeesManager() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-700">Nombre *</label>
               <input
@@ -240,7 +240,7 @@ export function EmployeesManager() {
             </label>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={resetForm}
@@ -260,7 +260,7 @@ export function EmployeesManager() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {employeesQuery.isLoading ? (
           <div className="p-4 text-xs text-slate-500">Cargando empleados...</div>
         ) : employeesQuery.isError ? (
@@ -268,21 +268,21 @@ export function EmployeesManager() {
             {employeesQuery.error instanceof Error ? employeesQuery.error.message : 'Error al cargar empleados'}
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table className="min-w-[560px] w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
               <tr>
                 <th className="px-4 py-2.5">Nombre</th>
-                <th className="px-4 py-2.5">Rol operativo</th>
-                <th className="px-4 py-2.5 text-center">PIN Rápido</th>
-                <th className="px-4 py-2.5 text-center">Estado</th>
-                <th className="px-4 py-2.5 text-right">Acciones</th>
+                <th className="whitespace-nowrap px-4 py-2.5">Rol operativo</th>
+                <th className="whitespace-nowrap px-4 py-2.5 text-center">PIN Rápido</th>
+                <th className="whitespace-nowrap px-4 py-2.5 text-center">Estado</th>
+                <th className="whitespace-nowrap px-4 py-2.5 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((emp) => (
                 <tr key={emp.id} className={!emp.visible ? 'bg-slate-50/70 opacity-70' : ''}>
                   <td className="px-4 py-2.5 font-semibold text-slate-900">{emp.nombre}</td>
-                  <td className="px-4 py-2.5">
+                  <td className="whitespace-nowrap px-4 py-2.5">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         emp.rol_operativo === 'ADMIN'
@@ -296,7 +296,7 @@ export function EmployeesManager() {
                       {emp.rol_operativo}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-center">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-center">
                     {emp.tiene_pin_rapido ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                         <KeyRound className="h-3 w-3" />
@@ -306,7 +306,7 @@ export function EmployeesManager() {
                       <span className="text-xs text-slate-400">Opcional</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-center">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-center">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         emp.visible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
@@ -315,7 +315,7 @@ export function EmployeesManager() {
                       {emp.visible ? 'Activo' : 'Oculto'}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"

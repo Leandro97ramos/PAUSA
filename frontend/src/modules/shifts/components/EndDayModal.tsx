@@ -88,36 +88,38 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2">
-            <Moon className="h-5 w-5 text-rose-600" />
-            <h2 className="text-lg font-bold text-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Moon className="h-5 w-5 shrink-0 text-rose-600" />
+            <h2 className="truncate text-lg font-bold text-slate-900">
               {summary ? 'Resumen Z Consolidado de la Jornada' : 'Terminar Día'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {summary ? (
-          <div className="space-y-4 p-6">
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-              <span>
-                Jornada <strong>#{summary.jornada.id}</strong> cerrada correctamente.
-              </span>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                <span>
+                  Jornada <strong>#{summary.jornada.id}</strong> cerrada correctamente.
+                </span>
+              </div>
+
+              <JornadaSummaryCard summary={summary} />
             </div>
 
-            <JornadaSummaryCard summary={summary} />
-
-            <div className="flex justify-end border-t border-slate-200 pt-4">
+            <div className="flex shrink-0 flex-wrap justify-end border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={onClose}
@@ -128,7 +130,8 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 p-6">
+          <form onSubmit={handleSubmit} autoComplete="off" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {errorMsg && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                 {errorMsg}
@@ -137,7 +140,7 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
 
             {isShiftOpen ? (
               <>
-                <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
                   <div>
                     <span className="text-xs text-slate-500">Efectivo teórico actual</span>
                     <p className="text-lg font-bold text-slate-900">
@@ -192,7 +195,7 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
                       const qty = billCounts[String(denom)] ?? 0;
                       return (
                         <div key={denom} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="w-24 font-semibold text-slate-700">{formatCurrencyARS(denom)}</span>
+                          <span className="w-20 shrink-0 font-semibold text-slate-700 sm:w-24">{formatCurrencyARS(denom)}</span>
                           <input
                             type="number"
                             min="0"
@@ -203,9 +206,9 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
                               const n = Math.max(0, parseInt(e.target.value || '0', 10) || 0);
                               setBillCounts((prev) => ({ ...prev, [String(denom)]: n }));
                             }}
-                            className="w-20 rounded border border-slate-300 px-2 py-1 text-right font-mono"
+                            className="w-16 rounded border border-slate-300 px-2 py-1 text-right font-mono sm:w-20"
                           />
-                          <span className="w-24 text-right font-mono text-slate-600">
+                          <span className="w-20 shrink-0 text-right font-mono text-slate-600 sm:w-24">
                             {formatCurrencyARS(denom * qty)}
                           </span>
                         </div>
@@ -239,11 +242,13 @@ export function EndDayModal({ isOpen, onClose }: EndDayModalProps) {
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+            </div>
+
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancelar
               </button>

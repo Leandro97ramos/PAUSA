@@ -85,9 +85,9 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
   const totalPages = data?.totalPages ?? 0;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Filtros de Ventas */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -189,27 +189,25 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
       </div>
 
       {/* Barra resumen */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-3">
-        <div className="flex flex-wrap items-center gap-6 text-sm">
-          <div>
-            <span className="text-xs font-semibold uppercase text-emerald-800">
-              Cantidad de ventas
-            </span>
-            <p className="text-lg font-bold text-emerald-950">{data?.totalElements ?? 0}</p>
-          </div>
-          <div>
-            <span className="text-xs font-semibold uppercase text-emerald-800">
-              Monto total filtrado
-            </span>
-            <p className="text-lg font-extrabold text-emerald-950">
-              {formatCurrencyARS(data?.totalMonto ?? 0)}
-            </p>
-          </div>
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:grid-cols-2">
+        <div className="min-w-0">
+          <span className="text-xs font-semibold uppercase text-emerald-800">
+            Cantidad de ventas
+          </span>
+          <p className="text-lg font-bold tabular-nums text-emerald-950">{data?.totalElements ?? 0}</p>
+        </div>
+        <div className="min-w-0">
+          <span className="text-xs font-semibold uppercase text-emerald-800">
+            Monto total filtrado
+          </span>
+          <p className="text-lg font-extrabold tabular-nums text-emerald-950">
+            {formatCurrencyARS(data?.totalMonto ?? 0)}
+          </p>
         </div>
       </div>
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-slate-500">Cargando ventas...</div>
         ) : isError ? (
@@ -217,25 +215,25 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
             {error instanceof Error ? error.message : 'Error al cargar ventas'}
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <table className="min-w-[780px] w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
               <tr>
-                <th className="px-4 py-3">Fecha / Hora</th>
-                <th className="px-4 py-3">Comprobante</th>
-                <th className="px-4 py-3">Empleado</th>
+                <th className="whitespace-nowrap px-4 py-3">Fecha / Hora</th>
+                <th className="whitespace-nowrap px-4 py-3">Comprobante</th>
+                <th className="whitespace-nowrap px-4 py-3">Empleado</th>
                 <th className="px-4 py-3">Medios de pago</th>
-                <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3 text-center">Estado</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Total</th>
+                <th className="whitespace-nowrap px-4 py-3 text-center">Estado</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((sale) => (
                 <tr key={sale.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
                     {new Date(sale.fecha).toLocaleString('es-AR')}
                   </td>
-                  <td className="px-4 py-3 text-xs">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs">
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono font-bold text-slate-800">#{sale.id}</span>
                       {sale.nro_comprobante && (
@@ -253,18 +251,18 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-700">
                     {sale.empleado_nombre ?? `Usuario #${sale.user_id}`}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="min-w-[160px] px-4 py-3 text-xs text-slate-600">
                     {sale.pagos
                       .map((p) => `${p.metodo_nombre}: ${formatCurrencyARS(p.monto)}`)
                       .join(' + ')}
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-slate-900">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
                     {formatCurrencyARS(sale.total)}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="whitespace-nowrap px-4 py-3 text-center">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         sale.estado === 'CONFIRMADA'
@@ -277,13 +275,13 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
                       {sale.estado}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => setSelectedSaleId(sale.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                      <Eye className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       Ver detalle
                     </button>
                   </td>
@@ -302,7 +300,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <span>
             Página {page + 1} de {totalPages} ({data?.totalElements ?? 0} ventas)
           </span>

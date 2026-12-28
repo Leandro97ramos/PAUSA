@@ -38,6 +38,7 @@ export interface PosCartItem {
   producto_id: number | null;
   codigo_barras?: string;
   nombre: string;
+  imagen_url?: string | null;
   es_rapido: boolean;
   nro_lista: number;
   cantidad: number;

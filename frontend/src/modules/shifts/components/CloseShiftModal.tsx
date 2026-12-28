@@ -87,71 +87,73 @@ export function CloseShiftModal({ isOpen, onClose }: CloseShiftModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 className="text-lg font-bold text-slate-900">Cierre de Turno y Arqueo de Caja</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <h2 className="truncate text-lg font-bold text-slate-900">Cierre de Turno y Arqueo de Caja</h2>
           <button
             type="button"
             onClick={handleCloseAndReset}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {closeSummary ? (
-          <div className="space-y-4 p-6">
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-              <div>
-                <p className="font-bold">Turno #{closeSummary.turno_id} cerrado correctamente</p>
-                <p className="text-xs">
-                  Estado de sesión de caja: <strong>{closeSummary.estado_caja}</strong>
-                </p>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                <div>
+                  <p className="font-bold">Turno #{closeSummary.turno_id} cerrado correctamente</p>
+                  <p className="text-xs">
+                    Estado de sesión de caja: <strong>{closeSummary.estado_caja}</strong>
+                  </p>
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3">
+                <div>
+                  <span className="text-slate-500">Efectivo Teórico</span>
+                  <p className="text-sm font-bold text-slate-900">
+                    {formatCurrencyARS(closeSummary.saldo_final_teorico)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">Efectivo Declarado</span>
+                  <p className="text-sm font-bold text-slate-900">
+                    {formatCurrencyARS(closeSummary.saldo_final_real)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">Diferencia</span>
+                  <p
+                    className={`text-sm font-bold ${
+                      closeSummary.diferencia === 0 ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {formatCurrencyARS(closeSummary.diferencia)}
+                  </p>
+                </div>
+              </div>
+
+              {closeSummary.advertencias.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="mb-1 flex items-center gap-1 font-semibold">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    Avisos informativos del cierre (RN-TUR-05):
+                  </p>
+                  <ul className="list-inside list-disc space-y-0.5">
+                    {closeSummary.advertencias.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <div>
-                <span className="text-slate-500">Efectivo Teórico</span>
-                <p className="text-sm font-bold text-slate-900">
-                  {formatCurrencyARS(closeSummary.saldo_final_teorico)}
-                </p>
-              </div>
-              <div>
-                <span className="text-slate-500">Efectivo Declarado</span>
-                <p className="text-sm font-bold text-slate-900">
-                  {formatCurrencyARS(closeSummary.saldo_final_real)}
-                </p>
-              </div>
-              <div>
-                <span className="text-slate-500">Diferencia</span>
-                <p
-                  className={`text-sm font-bold ${
-                    closeSummary.diferencia === 0 ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {formatCurrencyARS(closeSummary.diferencia)}
-                </p>
-              </div>
-            </div>
-
-            {closeSummary.advertencias.length > 0 && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <p className="mb-1 flex items-center gap-1 font-semibold">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  Avisos informativos del cierre (RN-TUR-05):
-                </p>
-                <ul className="list-inside list-disc space-y-0.5">
-                  {closeSummary.advertencias.map((w, idx) => (
-                    <li key={idx}>{w}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2">
+            <div className="flex shrink-0 flex-wrap justify-end border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={handleCloseAndReset}
@@ -162,7 +164,8 @@ export function CloseShiftModal({ isOpen, onClose }: CloseShiftModalProps) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {errorMsg && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                 {errorMsg}
@@ -170,7 +173,7 @@ export function CloseShiftModal({ isOpen, onClose }: CloseShiftModalProps) {
             )}
 
             {/* Resumen visible (RN-CAJ-04: no arqueo ciego en MVP 1) */}
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
               <div>
                 <span className="text-xs text-slate-500">Efectivo Teórico Esperado</span>
                 <p className="text-lg font-bold text-slate-900">
@@ -284,11 +287,13 @@ export function CloseShiftModal({ isOpen, onClose }: CloseShiftModalProps) {
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+            </div>
+
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={handleCloseAndReset}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancelar
               </button>

@@ -11,7 +11,6 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (username: string, password: string) => Promise<void>;
-  quickSwitch: (targetUserId: number, credential?: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -88,15 +87,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persistSession, queryClient]
   );
 
-  const quickSwitch = useCallback(
-    async (targetUserId: number, credential?: string) => {
-      const res = await authService.quickSwitch(targetUserId, credential);
-      persistSession(res.token, res.user);
-      await queryClient.invalidateQueries();
-    },
-    [persistSession, queryClient]
-  );
-
   return (
     <AuthContext.Provider
       value={{
@@ -105,7 +95,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isAuthenticated: Boolean(token && user),
         login,
-        quickSwitch,
         logout,
       }}
     >

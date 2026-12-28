@@ -24,14 +24,14 @@ export function KpiCard({ title, value, subtitle, icon, tone = 'default' }: KpiC
   };
 
   return (
-    <div className={`rounded-xl border p-4 shadow-sm ${toneClasses[tone]}`}>
-      <div className="flex items-center justify-between">
+    <div className={`min-w-0 rounded-xl border p-4 shadow-sm ${toneClasses[tone]}`}>
+      <div className="flex items-center justify-between gap-2">
         <span className={`text-xs font-semibold uppercase tracking-wider ${labelClasses[tone]}`}>
           {title}
         </span>
-        {icon}
+        <span className="shrink-0">{icon}</span>
       </div>
-      <p className="mt-1.5 text-2xl font-extrabold tracking-tight">{value}</p>
+      <p className="mt-1.5 text-xl font-extrabold tabular-nums tracking-tight sm:text-2xl">{value}</p>
       {subtitle && <p className={`mt-1 text-xs ${labelClasses[tone]}`}>{subtitle}</p>}
     </div>
   );

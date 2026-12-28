@@ -105,39 +105,39 @@ export function QuickMovementModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
         <div
-          className={`flex items-center justify-between rounded-t-xl border-b px-6 py-4 ${
+          className={`flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4 ${
             esIngreso
               ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
               : 'border-rose-200 bg-rose-50 text-rose-950'
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {esIngreso ? (
-              <ArrowUpCircle className="h-5 w-5 text-emerald-600" />
+              <ArrowUpCircle className="h-5 w-5 shrink-0 text-emerald-600" />
             ) : (
-              <ArrowDownCircle className="h-5 w-5 text-rose-600" />
+              <ArrowDownCircle className="h-5 w-5 shrink-0 text-rose-600" />
             )}
-            <h2 className="text-lg font-bold">Realizar Movimiento Rápido (Alt+M)</h2>
+            <h2 className="truncate text-lg font-bold">Realizar Movimiento Rápido (Alt+M)</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-500 hover:bg-white/60 hover:text-slate-800"
+            className="shrink-0 rounded-lg p-1 text-slate-500 hover:bg-white/60 hover:text-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {!isShiftOpen ? (
-          <div className="space-y-4 p-6 text-center">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-center sm:p-6">
             <p className="text-sm text-slate-600">
               Para registrar ingresos o egresos de caja es obligatorio tener un turno{' '}
               <strong>ABIERTO</strong> (RN-TUR-01).
             </p>
-            <div className="flex justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
@@ -164,8 +164,9 @@ export function QuickMovementModal({
               e.preventDefault();
               void submitMovement(false);
             }}
-            className="space-y-4 p-6"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {/* Switch Ingreso / Egreso */}
             <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-100 p-1">
               <button
@@ -327,11 +328,13 @@ export function QuickMovementModal({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+            </div>
+
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-6">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancelar
               </button>
