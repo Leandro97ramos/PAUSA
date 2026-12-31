@@ -12,6 +12,29 @@ import { ReportsDashboardPage } from '../modules/reports/pages/ReportsDashboardP
 import { ConfigManagerPage } from '../modules/settings/pages/ConfigManagerPage';
 import { ShiftHistoryPage } from '../modules/shifts/pages/ShiftHistoryPage';
 import { TreasuryDashboard } from '../modules/treasury/pages/TreasuryDashboard';
+import { SuperAdminPage } from '../pages/superadmin/SuperAdminPage';
+
+function SuperAdminRoute() {
+  const { isAuthenticated, isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-600">
+        Verificando sesión...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.rol !== 'SUPER_ADMIN') {
+    return <Navigate to="/pos" replace />;
+  }
+
+  return <SuperAdminPage />;
+}
 
 function ProtectedShell() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -28,6 +51,10 @@ function ProtectedShell() {
     return <Navigate to="/login" replace />;
   }
 
+  if (user?.rol === 'SUPER_ADMIN') {
+    return <Navigate to="/super-admin" replace />;
+  }
+
   return (
     <ShiftProvider>
       <PosCartProvider key={user?.company_id ?? 'anon'}>
@@ -41,6 +68,7 @@ export function AppRouter() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/super-admin" element={<SuperAdminRoute />} />
 
       <Route element={<ProtectedShell />}>
         <Route index element={<Navigate to="/pos" replace />} />

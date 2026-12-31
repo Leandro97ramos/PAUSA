@@ -18,4 +18,8 @@ public interface CurrentUserPort {
     default boolean isAdmin() {
         return "ADMIN".equalsIgnoreCase(getCurrentRole());
     }
+
+    default boolean isSuperAdmin() {
+        return "SUPER_ADMIN".equalsIgnoreCase(getCurrentRole());
+    }
 }

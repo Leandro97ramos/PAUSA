@@ -39,6 +39,7 @@ public class AuthService implements AuthUseCase {
     public AuthResult login(String username, String password) {
         String normalized = username != null ? username.trim() : "";
         UserAccount user = userRepository.findByUsername(normalized)
+                .or(() -> userRepository.findByEmail(normalized))
                 .filter(UserAccount::visible)
                 .orElseThrow(() -> new UnauthorizedException(
                         "AUTH_INVALID_CREDENTIALS",
@@ -76,6 +77,7 @@ public class AuthService implements AuthUseCase {
     public List<OperatorSummary> listOperators() {
         Long companyId = currentUserPort.getCurrentCompanyId();
         return userRepository.findVisibleByCompanyId(companyId).stream()
+                .filter(u -> !"SUPER_ADMIN".equalsIgnoreCase(u.rol()))
                 .map(u -> new OperatorSummary(
                         u.id(),
                         u.username(),

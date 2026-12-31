@@ -11,6 +11,8 @@ public interface UserRepositoryPort {
 
     Optional<UserAccount> findByUsername(String username);
 
+    Optional<UserAccount> findByEmail(String email);
+
     Optional<UserAccount> findByIdAndCompanyId(Long id, Long companyId);
 
     List<UserAccount> findVisibleByCompanyId(Long companyId);

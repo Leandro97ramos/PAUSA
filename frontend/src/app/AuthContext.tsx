@@ -11,7 +11,7 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => void;
 }
 
@@ -81,10 +81,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, logout]);
 
   const login = useCallback(
-    async (username: string, password: string) => {
+    async (username: string, password: string): Promise<AuthUser> => {
       const res = await authService.login(username, password);
       persistSession(res.token, res.user);
       queryClient.clear();
+      return res.user;
     },
     [persistSession, queryClient]
   );

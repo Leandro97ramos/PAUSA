@@ -20,7 +20,7 @@
 | `sales` | POS, pagos combinados, artículos rápidos `F10` y devoluciones (`01.1`) | `sales/SaleController.java` (`/api/v1/ventas`) | `ventas`, `detalle_ventas`, `pagos_venta`, `ventas_rapidas_pendientes`, `ventas_rapidas_imputaciones`, `devoluciones_venta`, `devoluciones_venta_detalle` | `pos/services/posService.ts` | Implementa `SalesCashFlowsPort` y `PendingShiftWarningsPort`; consume `CustomerCreditPort` | ✅ Conectado |
 | `contacts` | Proveedores, clientes y cuentas corrientes / fiados (`01.5`) | `contacts/CustomerController.java` (`/api/v1/clientes`) y `contacts/SupplierController.java` (`/api/v1/proveedores`) | `proveedores`, `clientes`, `cuenta_corriente_movimientos` | `contacts/services/contactsService.ts` | `CustomerCreditPort`, `SupplierValidationPort`; implementa `CreditCashFlowsPort` | ✅ Conectado |
 | `reports` | BI de solo lectura, ganancia bruta O(1) sobre costo histórico y valorización de stock (`01.6`) | `reports/ReportController.java` (`/api/v1/reportes`, exclusivo `ROLE_ADMIN`) | Solo lectura (SQL nativo) | `reports/services/reportsService.ts` | — | ✅ Conectado |
-| `subscriptions` | Planes comerciales (`TRIAL`, `BASE`, `PRO`, `ONLINE`), suscripciones por sucursal, políticas de vigencia/gracia/feature flags, guard transversal e historial auditable (`02.1`, `US-SUS-01`, `US-SUS-02`) | `subscriptions/SubscriptionController.java` (`/api/v1/suscripcion/actual`); pendiente `US-SUS-04` (`/api/v1/super-admin/**`) | `planes`, `suscripciones`, `suscripcion_historial` | Pendiente (`US-SUS-03` / `US-SUS-04`) | `PlanRepositoryPort`, `SubscriptionRepositoryPort`, `GetCurrentSubscriptionUseCase`, `SubscriptionLimitPort`, `@RequiresFeature` | 🚧 Backend (`V6` + Guard) |
+| `subscriptions` | Planes comerciales (`TRIAL`, `BASE`, `PRO`, `ONLINE`), suscripciones por sucursal, políticas de vigencia/gracia/feature flags, guard transversal, panel privado `SUPER_ADMIN` e historial auditable (`02.1`, `US-SUS-01`, `US-SUS-02`, `US-SUS-04`) | `subscriptions/SubscriptionController.java` (`/api/v1/suscripcion/actual`), `subscriptions/SuperAdminSubscriptionController.java` (`/api/v1/super-admin`) | `planes`, `suscripciones`, `suscripcion_historial` | `modules/superadmin/services/superAdminService.ts`, `pages/superadmin/SuperAdminPage.tsx` | `PlanRepositoryPort`, `SubscriptionRepositoryPort`, `GetCurrentSubscriptionUseCase`, `ManageSubscriptionUseCase`, `KioskSubscriptionQueryPort`, `SubscriptionLimitPort`, `@RequiresFeature` | ✅ Backend + Panel `SUPER_ADMIN` |
 
 ---
 
@@ -112,8 +112,15 @@
 - `GET /api/v1/reportes/ranking-productos` — Ranking de productos más vendidos con unidades, facturación y ganancia bruta O(1) (`desde`, `hasta`, `turnoId`, `userId`, `limite`).
 - `GET /api/v1/reportes/medios-pago` — Desglose porcentual y monetario por medio de pago (`desde`, `hasta`, `turnoId`, `userId`).
 
-### `subscriptions` (`/api/v1/suscripcion`)
+### `subscriptions` (`/api/v1/suscripcion` y `/api/v1/super-admin`)
 - `GET /api/v1/suscripcion/actual` — Estado efectivo, plan vigente, días restantes/gracia, flag `solo_lectura` y feature flags efectivos del `company_id` del JWT (`US-SUS-02`).
+- `GET /api/v1/super-admin/kioscos?estado=&venceEnDias=&q=&page=0&size=20` — Listado paginado de kioscos con estado efectivo, KPIs y planes activos (`ROLE_SUPER_ADMIN`, `US-SUS-04`).
+- `POST /api/v1/super-admin/kioscos/{companyId}/renovar` — Renueva `1..730` días desde `max(now, fecha_vencimiento)`, pasa a `ACTIVA` y registra `RENOVACION` (`ROLE_SUPER_ADMIN`, `US-SUS-04`).
+- `PATCH /api/v1/super-admin/kioscos/{companyId}/plan` — Actualiza plan y/o `overrides_features` y registra `CAMBIO_PLAN` / `OVERRIDE_FEATURE` (`ROLE_SUPER_ADMIN`, `US-SUS-04`).
+- `POST /api/v1/super-admin/kioscos/{companyId}/estado` — Suspende/reactiva con motivo obligatorio y trazabilidad (`ROLE_SUPER_ADMIN`, `US-SUS-04`).
+- `GET /api/v1/super-admin/kioscos/{companyId}/historial` — Historial auditable ordenado por `created_at DESC` (`ROLE_SUPER_ADMIN`, `US-SUS-04`).
+
+> **Esquema `V7__super_admin_rol.sql`:** Amplía el constraint de `usuarios.rol` para admitir `'SUPER_ADMIN'`. Bootstrapper opcional idempotente `SuperAdminBootstrapInitializer` vía `PAUSA_SUPER_ADMIN_EMAIL` / `PAUSA_SUPER_ADMIN_PASSWORD`.
 
 ---
 
@@ -127,7 +134,7 @@
 - `pos` (frontend) → lee `/api/v1/products` (dueño: `inventory`), `/api/v1/clientes` (dueño: `contacts`) y `/api/v1/configuraciones/catalogo/*` (dueño: `config`).
 - `reports` → módulo analítico de solo lectura con `NamedParameterJdbcTemplate` (SQL nativo sobre `costo_unitario_historico`), consume `CurrentUserPort`; en frontend `ReportsDashboardPage.tsx` lee `/api/v1/auth/operadores` (dueño: `auth`) para filtro de operador.
 - `history` (frontend `/historial`, `frontend/src/modules/history/`) → vista agregadora de solo lectura/acciones reutilizando modales existentes (`ReturnSaleModal`, `QuickSaleReconciliationModal`, `JornadaSummaryCard`) y consumiendo endpoints de `sales` (`/api/v1/ventas`), `treasury` (`/api/v1/tesoreria/movimientos`), `shifts` (`/api/v1/jornadas`), `auth` (`/api/v1/empleados`) y `config` (`/api/v1/configuraciones/catalogo/*`). Sin controller ni tablas propias.
-- `subscriptions` → consume `CurrentUserPort`; expone `SubscriptionLimitPort` consumido por `auth` (`EmployeeManagementService`, validación `max_empleados` `RN-SUS-05`) y `SubscriptionGuardInterceptor` / `@RequiresFeature` aplicados en `reports` (`reportes_bi`) y `treasury` (`caja_fuerte_sheets` en endpoints de sincronización Google Sheets).
+- `subscriptions` → consume `CurrentUserPort` y `UserRepositoryPort` (para nombres de actor en historial); expone `SubscriptionLimitPort` consumido por `auth` (`EmployeeManagementService`, validación `max_empleados` `RN-SUS-05`) y `SubscriptionGuardInterceptor` / `@RequiresFeature` aplicados en `reports` (`reportes_bi`) y `treasury` (`caja_fuerte_sheets` en endpoints de sincronización Google Sheets).
 
 ---
 

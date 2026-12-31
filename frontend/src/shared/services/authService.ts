@@ -5,7 +5,7 @@ export interface AuthUser {
   company_id: number;
   username: string;
   nombre: string;
-  rol: 'ADMIN' | 'CAJERO' | string;
+  rol: 'ADMIN' | 'CAJERO' | 'SUPER_ADMIN' | string;
 }
 
 export interface AuthTokenResponse {

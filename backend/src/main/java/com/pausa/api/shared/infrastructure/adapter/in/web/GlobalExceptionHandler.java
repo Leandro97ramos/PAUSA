@@ -10,6 +10,7 @@ import com.pausa.api.shifts.domain.exception.ShiftValidationException;
 import com.pausa.api.subscriptions.domain.exception.FeatureNotInPlanException;
 import com.pausa.api.subscriptions.domain.exception.PlanLimitReachedException;
 import com.pausa.api.subscriptions.domain.exception.SubscriptionSuspendedException;
+import com.pausa.api.subscriptions.domain.exception.SubscriptionValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -153,6 +154,12 @@ public class GlobalExceptionHandler {
                         ex.getMessage(),
                         ex.getFechaVencimiento()
                 ));
+    }
+
+    @ExceptionHandler(SubscriptionValidationException.class)
+    public ResponseEntity<ApiError> handleSubscriptionValidation(SubscriptionValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiError(Instant.now(), 400, ex.getCode(), ex.getMessage(), List.of()));
     }
 
     @ExceptionHandler(DomainException.class)

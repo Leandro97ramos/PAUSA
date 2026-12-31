@@ -107,7 +107,7 @@ public class SubscriptionPersistenceAdapter implements PlanRepositoryPort, Subsc
         entity.setOverridesFeatures(new LinkedHashMap<>(suscripcion.overridesFeatures()));
         entity.setUpdatedAt(Instant.now());
 
-        return toDomain(suscripcionJpaRepository.save(entity));
+        return toDomain(suscripcionJpaRepository.saveAndFlush(entity));
     }
 
     @Override

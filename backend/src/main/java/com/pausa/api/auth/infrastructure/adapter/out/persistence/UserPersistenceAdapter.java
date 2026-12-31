@@ -26,6 +26,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     @Override
+    public Optional<UserAccount> findByEmail(String email) {
+        return userJpaRepository.findByEmailIgnoreCase(email).map(this::toDomain);
+    }
+
+    @Override
     public Optional<UserAccount> findByIdAndCompanyId(Long id, Long companyId) {
         return userJpaRepository.findByIdAndCompanyId(id, companyId).map(this::toDomain);
     }

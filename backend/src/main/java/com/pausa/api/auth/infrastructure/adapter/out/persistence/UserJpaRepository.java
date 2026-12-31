@@ -9,6 +9,8 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUsernameIgnoreCase(String username);
 
+    Optional<UserEntity> findByEmailIgnoreCase(String email);
+
     Optional<UserEntity> findByIdAndCompanyId(Long id, Long companyId);
 
     List<UserEntity> findAllByCompanyIdAndVisibleTrueOrderByNombreAsc(Long companyId);

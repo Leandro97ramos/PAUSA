@@ -82,6 +82,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/health", "/api/v1/auth/login", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/empleados").authenticated()
                         .requestMatchers("/api/v1/reportes/**", "/api/v1/empleados/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/super-admin/**").hasRole("SUPER_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

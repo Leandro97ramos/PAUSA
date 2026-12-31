@@ -4,7 +4,7 @@ import { Lock, LogIn, User } from 'lucide-react';
 import { useAuth } from './AuthContext';
 
 export function LoginPage() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, user, login } = useAuth();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('admin');
@@ -13,7 +13,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/pos" replace />;
+    return <Navigate to={user?.rol === 'SUPER_ADMIN' ? '/super-admin' : '/pos'} replace />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -22,8 +22,8 @@ export function LoginPage() {
     setSubmitting(true);
 
     try {
-      await login(username, password);
-      navigate('/pos', { replace: true });
+      const loggedUser = await login(username, password);
+      navigate(loggedUser.rol === 'SUPER_ADMIN' ? '/super-admin' : '/pos', { replace: true });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Error al iniciar sesión');
     } finally {
