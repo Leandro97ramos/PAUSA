@@ -20,6 +20,7 @@
 | `sales` | POS, pagos combinados, artículos rápidos `F10` y devoluciones (`01.1`) | `sales/SaleController.java` (`/api/v1/ventas`) | `ventas`, `detalle_ventas`, `pagos_venta`, `ventas_rapidas_pendientes`, `ventas_rapidas_imputaciones`, `devoluciones_venta`, `devoluciones_venta_detalle` | `pos/services/posService.ts` | Implementa `SalesCashFlowsPort` y `PendingShiftWarningsPort`; consume `CustomerCreditPort` | ✅ Conectado |
 | `contacts` | Proveedores, clientes y cuentas corrientes / fiados (`01.5`) | `contacts/CustomerController.java` (`/api/v1/clientes`) y `contacts/SupplierController.java` (`/api/v1/proveedores`) | `proveedores`, `clientes`, `cuenta_corriente_movimientos` | `contacts/services/contactsService.ts` | `CustomerCreditPort`, `SupplierValidationPort`; implementa `CreditCashFlowsPort` | ✅ Conectado |
 | `reports` | BI de solo lectura, ganancia bruta O(1) sobre costo histórico y valorización de stock (`01.6`) | `reports/ReportController.java` (`/api/v1/reportes`, exclusivo `ROLE_ADMIN`) | Solo lectura (SQL nativo) | `reports/services/reportsService.ts` | — | ✅ Conectado |
+| `subscriptions` | Planes comerciales (`TRIAL`, `BASE`, `PRO`, `ONLINE`), suscripciones por sucursal, políticas de vigencia/gracia/feature flags e historial auditable (`02.1`, `US-SUS-01`) | Pendiente (`US-SUS-02`: `/api/v1/suscripcion/actual`, `US-SUS-04`: `/api/v1/super-admin/**`) | `planes`, `suscripciones`, `suscripcion_historial` | Pendiente (`US-SUS-03` / `US-SUS-04`) | `PlanRepositoryPort`, `SubscriptionRepositoryPort` | 🚧 Dominio + DB (`V6`) |
 
 ---
 
