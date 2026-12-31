@@ -184,9 +184,9 @@ export function HandoverModal({ isOpen, onClose }: HandoverModalProps) {
                 />
               </div>
               <div className="flex flex-col justify-end rounded-lg border border-slate-200 bg-white px-3 py-2">
-                <span className="text-[11px] text-slate-500">Diferencia</span>
+                <span className="text-xs text-slate-500">Diferencia</span>
                 <span
-                  className={`text-sm font-bold ${
+                  className={`text-base font-bold tabular-nums ${
                     diff === 0 ? 'text-emerald-700' : diff > 0 ? 'text-blue-700' : 'text-rose-700'
                   }`}
                 >

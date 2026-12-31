@@ -27,7 +27,7 @@ function ExpandedSaleItems({ saleId }: { saleId: number }) {
   const { data: sale, isLoading } = useSaleDetailQuery(saleId);
 
   if (isLoading) {
-    return <p className="mt-2 text-[11px] text-slate-500">Cargando detalle de venta #{saleId}...</p>;
+    return <p className="mt-2 text-xs text-slate-500">Cargando detalle de venta #{saleId}...</p>;
   }
   if (!sale) {
     return null;
@@ -146,7 +146,7 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-lg font-bold text-slate-900">{liveCustomer.nombre}</h2>
               <span
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                   liveCustomer.credito_activo
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-rose-100 text-rose-800'
@@ -208,7 +208,7 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-[11px] font-semibold text-slate-600">
+              <div className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
                 <span>Uso de línea de crédito</span>
                 <span>{usagePct.toFixed(0)}%</span>
               </div>
@@ -326,12 +326,12 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
                     placeholder="Concepto / observación opcional (ej: Entrega quincena)"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={registerPayment.isPending}
-                    className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     {registerPayment.isPending ? 'Registrando...' : 'Confirmar Abono'}
                   </button>
@@ -362,12 +362,12 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
                   return (
                     <div
                       key={mov.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                               isCargo
                                 ? 'bg-rose-100 text-rose-800'
                                 : 'bg-emerald-100 text-emerald-800'
@@ -385,14 +385,14 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
                               (isCargo ? `Venta #${mov.venta_id}` : 'Abono a cuenta')}
                           </span>
                           {mov.metodo_pago_nombre && (
-                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
                               {mov.metodo_pago_nombre}
                             </span>
                           )}
                         </div>
 
                         <span
-                          className={`text-sm font-extrabold ${
+                          className={`text-base font-extrabold tabular-nums ${
                             isCargo ? 'text-rose-700' : 'text-emerald-700'
                           }`}
                         >
@@ -401,7 +401,7 @@ export function CustomerLedgerDrawer({ customer, onClose }: CustomerLedgerDrawer
                         </span>
                       </div>
 
-                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
                         <span>
                           {new Date(mov.fecha).toLocaleString('es-AR')}
                           {mov.caja_sesion_id ? ` · Sesión Caja #${mov.caja_sesion_id}` : ''}

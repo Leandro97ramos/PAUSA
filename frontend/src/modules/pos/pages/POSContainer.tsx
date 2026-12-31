@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronUp,
   Clock,
   Gift,
   Plus,
@@ -46,6 +47,8 @@ export function POSContainer() {
 
   const { createSale } = usePosMutations();
   const scannerInputRef = useRef<HTMLInputElement | null>(null);
+  const checkoutBarRef = useRef<HTMLDivElement | null>(null);
+  const customerSelectRef = useRef<HTMLSelectElement | null>(null);
 
   const {
     tabs,
@@ -62,6 +65,7 @@ export function POSContainer() {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [quickItemModalOpen, setQuickItemModalOpen] = useState(false);
   const [combinedModalOpen, setCombinedModalOpen] = useState(false);
+  const [paymentOptionsOpen, setPaymentOptionsOpen] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastConfirmation, setLastConfirmation] = useState<{
@@ -110,6 +114,32 @@ export function POSContainer() {
       focusScanner();
     }
   }, [anyModalOpen, isShiftOpen, activeTabId, focusScanner]);
+
+  // Cerrar panel desplegable de cobro al hacer clic afuera o presionar Escape
+  useEffect(() => {
+    if (!paymentOptionsOpen) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (checkoutBarRef.current && !checkoutBarRef.current.contains(e.target as Node)) {
+        setPaymentOptionsOpen(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPaymentOptionsOpen(false);
+        focusScanner();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [paymentOptionsOpen, focusScanner]);
 
   const addCatalogProduct = useCallback(
     (product: PosCatalogProduct) => {
@@ -235,6 +265,7 @@ export function POSContainer() {
         alerts: res.alertas_stock,
       });
       setCombinedModalOpen(false);
+      setPaymentOptionsOpen(false);
 
       clearActiveTab(defaultCashMethod?.id ?? null);
       focusScanner();
@@ -253,7 +284,11 @@ export function POSContainer() {
       return;
     }
     if (selectedMethod.codigo === 'FIADO' && !activeTab.clienteIdInput.trim()) {
-      setErrorMsg('RN-POS-04: Para cobrar en Cuenta Corriente (Fiado) debés indicar el ID del cliente.');
+      setErrorMsg('RN-POS-04: Para cobrar en Cuenta Corriente (Fiado) debés seleccionar un cliente.');
+      setPaymentOptionsOpen(true);
+      window.setTimeout(() => {
+        customerSelectRef.current?.focus();
+      }, 40);
       return;
     }
 
@@ -366,7 +401,7 @@ export function POSContainer() {
             return (
               <div
                 key={tab.id}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-bold transition ${
                   isCurrent
                     ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -389,14 +424,14 @@ export function POSContainer() {
           <button
             type="button"
             onClick={handleAddNewTab}
-            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-400 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-400 px-2.5 py-1.5 text-sm font-semibold text-slate-600 hover:bg-white"
           >
             <Plus className="h-3.5 w-3.5" />
             Pestaña (F1)
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="font-semibold text-slate-600">Lista (F4):</label>
           <select
             value={activeTab.nroLista}
@@ -435,20 +470,20 @@ export function POSContainer() {
 
       {/* Notificaciones de última venta y alertas no bloqueantes de stock (RN-POS-01) */}
       {lastConfirmation && (
-        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-950">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-base text-emerald-950">
           <div className="space-y-1">
             <p className="flex items-center gap-2 font-bold">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               Venta #{lastConfirmation.saleId} confirmada por{' '}
               {formatCurrencyARS(lastConfirmation.total)}
               {lastConfirmation.vuelto > 0 && (
-                <span className="rounded bg-emerald-600 px-2 py-0.5 text-xs text-white">
+                <span className="rounded bg-emerald-600 px-2 py-0.5 text-sm text-white">
                   Vuelto: {formatCurrencyARS(lastConfirmation.vuelto)}
                 </span>
               )}
             </p>
             {lastConfirmation.alerts.map((alert, idx) => (
-              <p key={idx} className="flex items-center gap-1.5 text-xs text-amber-800">
+              <p key={idx} className="flex items-center gap-1.5 text-sm text-amber-800">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
                 {alert}
               </p>
@@ -457,7 +492,7 @@ export function POSContainer() {
           <button
             type="button"
             onClick={() => setLastConfirmation(null)}
-            className="text-xs font-semibold text-emerald-700 hover:underline"
+            className="text-sm font-semibold text-emerald-700 hover:underline"
           >
             Ocultar
           </button>
@@ -484,7 +519,7 @@ export function POSContainer() {
           <button
             type="button"
             onClick={() => setSearchModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
           >
             <Search className="h-4 w-4 shrink-0 text-emerald-600" />
             Buscar (F2)
@@ -493,7 +528,7 @@ export function POSContainer() {
           <button
             type="button"
             onClick={() => setQuickItemModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100"
           >
             <Zap className="h-4 w-4 shrink-0 text-amber-600" />
             Artículo Rápido (F10)
@@ -532,124 +567,196 @@ export function POSContainer() {
         }
       />
 
-      {/* Panel Inferior de Cobro: Radio Buttons + Combinar Pagos + Calculadora de Vuelto */}
-      <div className="flex shrink-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:flex-row lg:items-stretch lg:p-3.5">
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Método de Pago
-            </span>
-            <button
-              type="button"
-              disabled={activeTab.items.length === 0}
-              onClick={() => setCombinedModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-40"
-            >
-              <Split className="h-3.5 w-3.5 text-emerald-600" />
-              Combinar Pagos (F8)
-            </button>
-          </div>
+      {/* Footer Único de Cobro con Pestaña Superior y Expansión Suave */}
+      <div
+        ref={checkoutBarRef}
+        className="relative z-20 flex shrink-0 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-3 pb-2.5 pt-3 shadow-sm lg:flex-row lg:items-center lg:gap-3 lg:px-3.5 lg:pb-3 lg:pt-3.5"
+      >
+        {/* Pestaña única centrada en el borde superior del footer */}
+        <button
+          type="button"
+          aria-expanded={paymentOptionsOpen}
+          aria-label={paymentOptionsOpen ? 'Contraer opciones de cobro' : 'Expandir vuelto y opciones de cobro'}
+          title={paymentOptionsOpen ? 'Contraer opciones de cobro' : 'Vuelto, cliente y comprobante'}
+          onClick={() => {
+            setPaymentOptionsOpen((prev) => {
+              const next = !prev;
+              if (!next) focusScanner();
+              return next;
+            });
+          }}
+          className={`absolute -top-3.5 left-1/2 z-30 inline-flex h-6 w-12 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border bg-white shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-400 ${
+            selectedMethod?.codigo === 'FIADO' && !activeTab.clienteIdInput.trim()
+              ? 'border-amber-400 text-amber-700'
+              : paymentOptionsOpen
+                ? 'border-emerald-500 text-emerald-700'
+                : 'border-slate-300 text-slate-500'
+          }`}
+        >
+          <ChevronUp
+            className={`h-4 w-4 transition-transform duration-300 ease-out ${
+              paymentOptionsOpen ? 'rotate-180' : 'rotate-0'
+            }`}
+          />
+        </button>
 
-          <div className="flex flex-wrap gap-1.5">
-            {paymentMethods.map((method) => {
-              const checked = activeTab.selectedMetodoPagoId === method.id;
-              return (
-                <label
-                  key={method.id}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
-                    checked
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-600'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`payment-method-${activeTab.id}`}
-                    checked={checked}
-                    onChange={() =>
-                      updateActiveTab((t) => ({ ...t, selectedMetodoPagoId: method.id }))
-                    }
-                    className="text-emerald-600 focus:ring-emerald-500"
-                  />
-                  {method.nombre}
-                </label>
-              );
-            })}
-          </div>
+        <div className="min-w-0 flex-1">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Método de Pago
+              </span>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                Cliente {selectedMethod?.codigo === 'FIADO' ? '(Obligatorio RN-POS-04) *' : '(Opcional)'}
-              </label>
-              <select
-                value={activeTab.clienteIdInput}
-                onChange={(e) =>
-                  updateActiveTab((t) => ({ ...t, clienteIdInput: e.target.value }))
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              <button
+                type="button"
+                disabled={activeTab.items.length === 0}
+                onClick={() => setCombinedModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-40"
               >
-                <option value="">Consumidor Final (Sin cuenta corriente)</option>
-                {customersList.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    #{c.id} {c.nombre} —{' '}
-                    {c.credito_activo
-                      ? `Disp: ${formatCurrencyARS(c.credito_disponible)}`
-                      : 'SUSPENDIDO'}
-                  </option>
-                ))}
-              </select>
+                <Split className="h-3.5 w-3.5 text-emerald-600" />
+                Combinar Pagos (F8)
+              </button>
             </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                Nro. Comprobante / Ticket (Opcional)
-              </label>
-              <input
-                type="text"
-                value={activeTab.nroComprobante}
-                onChange={(e) =>
-                  updateActiveTab((t) => ({ ...t, nroComprobante: e.target.value }))
-                }
-                placeholder="Ej: T-0001"
-                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-              />
+
+            <div className="flex flex-wrap gap-1.5">
+              {paymentMethods.map((method) => {
+                const checked = activeTab.selectedMetodoPagoId === method.id;
+                return (
+                  <label
+                    key={method.id}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-bold transition ${
+                      checked
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-600'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`payment-method-${activeTab.id}`}
+                      checked={checked}
+                      onChange={() => {
+                        updateActiveTab((t) => ({ ...t, selectedMetodoPagoId: method.id }));
+                        if (method.codigo === 'FIADO' && !activeTab.clienteIdInput.trim()) {
+                          setPaymentOptionsOpen(true);
+                          window.setTimeout(() => {
+                            customerSelectRef.current?.focus();
+                          }, 40);
+                        }
+                      }}
+                      className="text-emerald-600 focus:ring-emerald-500"
+                    />
+                    {method.nombre}
+                  </label>
+                );
+              })}
             </div>
           </div>
 
-          {selectedMethod?.codigo === 'EFECTIVO' && saleTotal > 0 && (
-            <ChangeCalculator
-              cashDue={saleTotal}
-              cashTenderedInput={activeTab.cashTenderedInput}
-              onCashTenderedChange={(val) =>
-                updateActiveTab((t) => ({ ...t, cashTenderedInput: val }))
-              }
-            />
-          )}
+          {/* Sección expandible integrada con animación CSS suave (0fr -> 1fr) */}
+          <div
+            aria-hidden={!paymentOptionsOpen}
+            className={`grid transition-all duration-300 ease-out ${
+              paymentOptionsOpen ? 'mt-3 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="space-y-3 border-t border-slate-100 pt-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Cliente {selectedMethod?.codigo === 'FIADO' ? '(Obligatorio RN-POS-04) *' : '(Opcional)'}
+                    </label>
+                    <select
+                      ref={customerSelectRef}
+                      tabIndex={paymentOptionsOpen ? 0 : -1}
+                      value={activeTab.clienteIdInput}
+                      onChange={(e) => {
+                        setErrorMsg(null);
+                        updateActiveTab((t) => ({ ...t, clienteIdInput: e.target.value }));
+                      }}
+                      className={`w-full rounded-lg border bg-white px-3 py-2 text-sm focus:outline-none ${
+                        selectedMethod?.codigo === 'FIADO' && !activeTab.clienteIdInput.trim()
+                          ? 'border-amber-400 bg-amber-50/40 ring-1 ring-amber-400 focus:border-amber-500'
+                          : 'border-slate-300 focus:border-emerald-500'
+                      }`}
+                    >
+                      <option value="">Consumidor Final (Sin cuenta corriente)</option>
+                      {customersList.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          #{c.id} {c.nombre} —{' '}
+                          {c.credito_activo
+                            ? `Disp: ${formatCurrencyARS(c.credito_disponible)}`
+                            : 'SUSPENDIDO'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      Nro. Comprobante / Ticket (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      tabIndex={paymentOptionsOpen ? 0 : -1}
+                      value={activeTab.nroComprobante}
+                      onChange={(e) =>
+                        updateActiveTab((t) => ({ ...t, nroComprobante: e.target.value }))
+                      }
+                      placeholder="Ej: T-0001"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {selectedMethod?.codigo === 'EFECTIVO' && saleTotal > 0 && (
+                  <ChangeCalculator
+                    cashDue={saleTotal}
+                    cashTenderedInput={activeTab.cashTenderedInput}
+                    onCashTenderedChange={(val) =>
+                      updateActiveTab((t) => ({ ...t, cashTenderedInput: val }))
+                    }
+                  />
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Resumen Total y Botón Confirmar Venta */}
-        <div className="flex shrink-0 flex-col justify-between rounded-xl bg-slate-900 p-4 text-white lg:w-64 xl:w-72">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {/* Bloque TOTAL A COBRAR convertido en un único Gran Botón */}
+        <button
+          type="button"
+          disabled={activeTab.items.length === 0 || createSale.isPending}
+          onClick={() => void handleSinglePaymentCheckout()}
+          aria-label={`Confirmar venta por ${formatCurrencyARS(saleTotal)} con ${selectedMethod?.nombre ?? 'sin método de pago'} (F9)`}
+          className={`group flex shrink-0 cursor-pointer flex-col self-stretch rounded-xl bg-slate-900 px-4 text-left text-white shadow-lg ring-1 ring-slate-800 transition-all hover:bg-slate-800/95 hover:ring-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-900 disabled:hover:ring-slate-800 disabled:active:scale-100 lg:w-64 xl:w-72 ${
+            paymentOptionsOpen ? 'justify-between py-4' : 'justify-center py-2.5'
+          }`}
+        >
+          <div className="min-w-0">
+            <span className="block truncate text-xs font-semibold uppercase tracking-wider text-slate-400">
               Total a Cobrar ({activeTab.items.length} ítem/s)
             </span>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <p className="mt-0.5 truncate text-2xl font-extrabold tabular-nums leading-tight tracking-tight text-white sm:text-3xl">
               {formatCurrencyARS(saleTotal)}
             </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Lista {activeTab.nroLista} · Medio: {selectedMethod?.nombre ?? '—'}
+            <p className="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-400">
+              <span className="truncate">
+                Lista {activeTab.nroLista} · Medio: {selectedMethod?.nombre ?? '—'}
+              </span>
+              {!paymentOptionsOpen && (
+                <span className="shrink-0 font-bold text-emerald-400">
+                  {createSale.isPending ? 'Procesando...' : 'F9'}
+                </span>
+              )}
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={activeTab.items.length === 0 || createSale.isPending}
-            onClick={() => void handleSinglePaymentCheckout()}
-            className="mt-4 w-full rounded-xl bg-emerald-500 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40 sm:text-base"
-          >
-            {createSale.isPending ? 'Procesando...' : 'COBRAR VENTA (F9)'}
-          </button>
-        </div>
+          {paymentOptionsOpen && (
+            <div className="mt-4 w-full rounded-xl bg-emerald-500 py-2.5 text-center text-sm font-extrabold uppercase tracking-wide text-slate-950 shadow-lg transition-colors group-hover:bg-emerald-400 group-disabled:bg-slate-700 group-disabled:text-slate-300 sm:text-base">
+              {createSale.isPending ? 'Procesando...' : 'COBRAR VENTA (F9)'}
+            </div>
+          )}
+        </button>
       </div>
 
       {/* Modales del POS */}

@@ -137,18 +137,18 @@ export function ImportCsvModal({ onClose }: ImportCsvModalProps) {
             </div>
             <p className="mt-2">
               <strong className="text-slate-900">Obligatorias:</strong>{' '}
-              <code className="rounded bg-white px-1 py-0.5 text-[11px]">
+              <code className="rounded bg-white px-1 py-0.5 text-xs">
                 codigo_barras, nombre, marca, categoria, unidad_medida
               </code>
             </p>
             <p className="mt-1">
               <strong className="text-slate-900">Opcionales:</strong>{' '}
-              <code className="rounded bg-white px-1 py-0.5 text-[11px]">
+              <code className="rounded bg-white px-1 py-0.5 text-xs">
                 url, precio_costo, alicuota_iva, redondeo, stock_actual, stock_minimo, stock_ideal,
                 ubicacion, descripcion
               </code>
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               Redondeo válido: <code>NINGUNO</code>, <code>ARRIBA_DECENA</code>,{' '}
               <code>ABAJO_DECENA</code>, <code>ARRIBA_CENTENA</code>, <code>ABAJO_CENTENA</code>.
               Los códigos de barras duplicados se informan por fila sin frenar el resto del archivo.

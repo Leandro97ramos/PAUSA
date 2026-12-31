@@ -4,12 +4,16 @@ import {
   Ban,
   BookOpen,
   Edit3,
+  Loader2,
   Plus,
   Search,
   Truck,
   Users,
   Wallet,
 } from 'lucide-react';
+import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { CustomerFormModal } from '../components/CustomerFormModal';
 import { CustomerLedgerDrawer } from '../components/CustomerLedgerDrawer';
@@ -27,6 +31,7 @@ export function ContactsPage() {
   const initialTab = searchParams.get('tab') === 'suppliers' ? 'suppliers' : 'customers';
   const [activeTab, setActiveTab] = useState<'customers' | 'suppliers'>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 200);
   const [soloConDeuda, setSoloConDeuda] = useState(false);
   const [includeHidden, setIncludeHidden] = useState(false);
 
@@ -39,7 +44,7 @@ export function ContactsPage() {
 
   const customersQuery = useCustomersQuery(
     {
-      q: searchQuery.trim() || undefined,
+      q: debouncedSearchQuery.trim() || undefined,
       soloConDeuda,
       includeHidden,
     },
@@ -48,11 +53,15 @@ export function ContactsPage() {
 
   const suppliersQuery = useSuppliersQuery(
     {
-      q: searchQuery.trim() || undefined,
+      q: debouncedSearchQuery.trim() || undefined,
       includeHidden,
     },
     activeTab === 'suppliers'
   );
+
+  const isWaitingSearch =
+    searchQuery.trim() !== debouncedSearchQuery.trim() ||
+    (activeTab === 'customers' ? customersQuery.isFetching : suppliersQuery.isFetching);
 
   const { deactivateCustomer, deactivateSupplier } = useContactsMutations();
 
@@ -68,6 +77,30 @@ export function ContactsPage() {
     const activos = customers.filter((c) => c.visible && c.credito_activo).length;
     return { totalDeuda, conDeuda, activos };
   }, [customers]);
+
+  const {
+    visibleItems: visibleCustomers,
+    visibleCount: visibleCustomersCount,
+    totalCount: totalCustomersCount,
+    hasMore: hasMoreCustomers,
+    sentinelRef: customersSentinelRef,
+    loadMore: loadMoreCustomers,
+  } = useLazyLoadList(customers, {
+    batchSize: 25,
+    resetKey: JSON.stringify([debouncedSearchQuery.trim(), soloConDeuda, includeHidden, activeTab]),
+  });
+
+  const {
+    visibleItems: visibleSuppliers,
+    visibleCount: visibleSuppliersCount,
+    totalCount: totalSuppliersCount,
+    hasMore: hasMoreSuppliers,
+    sentinelRef: suppliersSentinelRef,
+    loadMore: loadMoreSuppliers,
+  } = useLazyLoadList(suppliers, {
+    batchSize: 25,
+    resetKey: JSON.stringify([debouncedSearchQuery.trim(), includeHidden, activeTab]),
+  });
 
   return (
     <div className="min-w-0 space-y-5">
@@ -157,12 +190,15 @@ export function ContactsPage() {
                   ? 'Buscar cliente o teléfono...'
                   : 'Buscar proveedor, CUIT o teléfono...'
               }
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm font-medium focus:border-emerald-500 focus:outline-none"
             />
+            {isWaitingSearch && (
+              <Loader2 className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400" />
+            )}
           </div>
 
           {activeTab === 'customers' && (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={soloConDeuda}
@@ -173,7 +209,7 @@ export function ContactsPage() {
             </label>
           )}
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
             <input
               type="checkbox"
               checked={includeHidden}
@@ -190,38 +226,38 @@ export function ContactsPage() {
           {/* KPIs Cartera de Fiados */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-rose-700">
+              <span className="text-sm font-semibold uppercase text-rose-700">
                 Total Fiado en la Calle
               </span>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-rose-900">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-rose-900 sm:text-3xl">
                 {formatCurrencyARS(customerKpis.totalDeuda)}
               </p>
-              <span className="text-[11px] text-rose-700">
+              <span className="text-xs text-rose-700">
                 {customerKpis.conDeuda} cliente(s) con saldo pendiente
               </span>
             </div>
 
             <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-emerald-700">
+              <span className="text-sm font-semibold uppercase text-emerald-700">
                 Clientes con Crédito Activo
               </span>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-900">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-900 sm:text-3xl">
                 {customerKpis.activos}
               </p>
-              <span className="text-[11px] text-emerald-700">
+              <span className="text-xs text-emerald-700">
                 Habilitados para comprar en FIADO (RN-POS-04)
               </span>
             </div>
 
             <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase text-slate-500">
+                <span className="text-sm font-semibold uppercase text-slate-500">
                   Clientes Listados
                 </span>
                 <Wallet className="h-4 w-4 shrink-0 text-slate-400" />
               </div>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">{customers.length}</p>
-              <span className="text-[11px] text-slate-500">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900 sm:text-3xl">{customers.length}</p>
+              <span className="text-xs text-slate-500">
                 Hacé clic en &quot;Cuenta / Cobrar&quot; para ver su libro mayor
               </span>
             </div>
@@ -240,7 +276,27 @@ export function ContactsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {customers.map((c) => {
+                {customersQuery.isLoading &&
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={`cust-skel-${i}`} className="animate-pulse">
+                      <td className="px-4 py-3">
+                        <div className="h-4 w-44 rounded bg-slate-200" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="h-5 w-20 rounded-full bg-slate-100" />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="ml-auto h-4 w-24 rounded bg-slate-200" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="h-3 w-40 rounded bg-slate-100" />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="ml-auto h-7 w-28 rounded-lg bg-slate-100" />
+                      </td>
+                    </tr>
+                  ))}
+                {visibleCustomers.map((c) => {
                   const pct =
                     c.limite_credito > 0
                       ? Math.min(100, Math.max(0, (c.saldo_actual / c.limite_credito) * 100))
@@ -259,7 +315,7 @@ export function ContactsPage() {
                             #{c.id}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate font-bold text-slate-900">{c.nombre}</p>
+                            <p className="truncate text-base font-bold text-slate-900">{c.nombre}</p>
                             <p className="truncate text-xs text-slate-500">
                               {c.tipo_cliente_nombre ?? 'Particular'}
                               {c.telefono ? ` · ${c.telefono}` : ''}
@@ -286,7 +342,7 @@ export function ContactsPage() {
                       </td>
 
                       <td
-                        className={`whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums ${
+                        className={`whitespace-nowrap px-4 py-3 text-right text-base font-extrabold tabular-nums ${
                           c.saldo_actual > 0 ? 'text-rose-700' : 'text-emerald-700'
                         }`}
                       >
@@ -294,8 +350,8 @@ export function ContactsPage() {
                       </td>
 
                       <td className="whitespace-nowrap px-4 py-3">
-                        <div className="w-48 space-y-1">
-                          <div className="flex justify-between gap-2 text-xs tabular-nums">
+                        <div className="w-56 space-y-1">
+                          <div className="flex justify-between gap-2 text-sm tabular-nums">
                             <span className="text-slate-500">
                               Lím: {formatCurrencyARS(c.limite_credito)}
                             </span>
@@ -323,7 +379,7 @@ export function ContactsPage() {
                           <button
                             type="button"
                             onClick={() => setLedgerCustomer(c)}
-                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-800"
                           >
                             <BookOpen className="h-3.5 w-3.5 shrink-0" />
                             Cuenta / Cobrar
@@ -380,6 +436,14 @@ export function ContactsPage() {
                 )}
               </tbody>
             </table>
+            <LazyLoadFooter
+              visibleCount={visibleCustomersCount}
+              totalCount={totalCustomersCount}
+              hasMore={hasMoreCustomers}
+              sentinelRef={customersSentinelRef}
+              onLoadMore={loadMoreCustomers}
+              itemLabel="clientes"
+            />
           </div>
         </>
       ) : (
@@ -396,7 +460,27 @@ export function ContactsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {suppliers.map((s) => (
+              {suppliersQuery.isLoading &&
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`supp-skel-${i}`} className="animate-pulse">
+                    <td className="px-4 py-3">
+                      <div className="h-4 w-44 rounded bg-slate-200" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-4 w-28 rounded bg-slate-100" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-4 w-32 rounded bg-slate-100" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="h-4 w-36 rounded bg-slate-100" />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto h-7 w-24 rounded-lg bg-slate-100" />
+                    </td>
+                  </tr>
+                ))}
+              {visibleSuppliers.map((s) => (
                 <tr
                   key={s.id}
                   className={`hover:bg-slate-50/70 ${!s.visible ? 'opacity-50' : ''}`}
@@ -407,21 +491,21 @@ export function ContactsPage() {
                         #{s.id}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-slate-900">{s.nombre}</p>
+                        <p className="truncate text-base font-bold text-slate-900">{s.nombre}</p>
                         {!s.visible && (
-                          <span className="text-[10px] font-bold uppercase text-rose-600">
+                          <span className="text-xs font-bold uppercase text-rose-600">
                             Dado de baja
                           </span>
                         )}
                       </div>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">{s.cuit ?? '—'}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-sm text-slate-600">{s.cuit ?? '—'}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
                     <p>{s.telefono ?? '—'}</p>
                     {s.email && <p className="text-slate-400">{s.email}</p>}
                   </td>
-                  <td className="min-w-[160px] px-4 py-3 text-xs text-slate-600">{s.notas ?? '—'}</td>
+                  <td className="min-w-[160px] px-4 py-3 text-sm text-slate-600">{s.notas ?? '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
                       <WhatsAppButton
@@ -472,6 +556,14 @@ export function ContactsPage() {
               )}
             </tbody>
           </table>
+          <LazyLoadFooter
+            visibleCount={visibleSuppliersCount}
+            totalCount={totalSuppliersCount}
+            hasMore={hasMoreSuppliers}
+            sentinelRef={suppliersSentinelRef}
+            onLoadMore={loadMoreSuppliers}
+            itemLabel="proveedores"
+          />
         </div>
       )}
 

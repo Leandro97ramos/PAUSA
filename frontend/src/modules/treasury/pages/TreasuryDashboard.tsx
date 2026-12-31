@@ -157,36 +157,36 @@ export function TreasuryDashboard() {
           {/* KPIs en Vivo */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-slate-500">Saldo Inicial</span>
-              <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+              <span className="text-sm font-semibold uppercase text-slate-500">Saldo Inicial</span>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
                 {formatCurrencyARS(cashDashboard?.saldo_inicial ?? 0)}
               </p>
-              <span className="text-[11px] tabular-nums text-slate-500">
+              <span className="text-xs tabular-nums text-slate-500">
                 Transferencias turno: {formatCurrencyARS(cashDashboard?.ventas_transferencia ?? 0)}
               </span>
             </div>
 
             <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-emerald-700">
+              <span className="text-sm font-semibold uppercase text-emerald-700">
                 Total Ingresos Efectivo
               </span>
-              <p className="mt-1 text-xl font-bold tabular-nums text-emerald-900">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-900">
                 +{formatCurrencyARS(cashDashboard?.total_ingresos ?? 0)}
               </p>
-              <span className="text-[11px] tabular-nums text-emerald-700">
+              <span className="text-xs tabular-nums text-emerald-700">
                 Ventas {formatCurrencyARS(cashDashboard?.ventas_efectivo ?? 0)} · Abonos CC{' '}
                 {formatCurrencyARS(cashDashboard?.abonos_fiados_efectivo ?? 0)}
               </span>
             </div>
 
             <div className="min-w-0 rounded-xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm">
-              <span className="text-xs font-semibold uppercase text-rose-700">
+              <span className="text-sm font-semibold uppercase text-rose-700">
                 Total Egresos Efectivo
               </span>
-              <p className="mt-1 text-xl font-bold tabular-nums text-rose-900">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-rose-900">
                 -{formatCurrencyARS(cashDashboard?.total_egresos ?? 0)}
               </p>
-              <span className="text-[11px] tabular-nums text-rose-700">
+              <span className="text-xs tabular-nums text-rose-700">
                 Egresos {formatCurrencyARS(cashDashboard?.egresos_manuales ?? 0)} · Caja Fuerte{' '}
                 {formatCurrencyARS(cashDashboard?.retiros_caja_fuerte ?? 0)}
               </span>
@@ -194,15 +194,15 @@ export function TreasuryDashboard() {
 
             <div className="min-w-0 rounded-xl border border-slate-900 bg-slate-900 p-4 text-white shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase text-slate-300">
+                <span className="text-sm font-semibold uppercase text-slate-300">
                   Efectivo Teórico
                 </span>
                 <Landmark className="h-4 w-4 shrink-0 text-emerald-400" />
               </div>
-              <p className="mt-1 text-xl font-bold tabular-nums text-white">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-white">
                 {formatCurrencyARS(cashDashboard?.efectivo_teorico ?? 0)}
               </p>
-              <span className="text-[11px] text-slate-400">Esperado en cajón (RN-CAJ-01)</span>
+              <span className="text-xs text-slate-400">Esperado en cajón (RN-CAJ-01)</span>
             </div>
           </div>
 
@@ -229,7 +229,7 @@ export function TreasuryDashboard() {
                 <tbody className="divide-y divide-slate-100">
                   {(cashDashboard?.movimientos ?? []).map((m) => (
                     <tr key={m.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-slate-500">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-500">
                         {new Date(m.fecha_movimiento).toLocaleTimeString('es-AR')}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -243,18 +243,18 @@ export function TreasuryDashboard() {
                           {m.es_ingreso ? 'INGRESO' : 'EGRESO'}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-slate-700">{m.destino}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-700">{m.destino}</td>
                       <td className="min-w-[180px] px-4 py-3">
                         <p className="font-medium text-slate-900">{m.descripcion}</p>
                         {m.tipo_movimiento_nombre && (
                           <p className="text-xs text-slate-500">{m.tipo_movimiento_nombre}</p>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-sm text-slate-500">
                         {m.referencia_externa ?? '—'}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums ${
+                        className={`whitespace-nowrap px-4 py-3 text-right text-base font-bold tabular-nums ${
                           m.es_ingreso ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
@@ -291,12 +291,12 @@ export function TreasuryDashboard() {
                 Caja Fuerte y Sincronización con Google Sheets
               </h2>
               {safeBoxData?.google_sheets_configurado ? (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                   <Cloud className="h-3 w-3" />
                   OAuth2 Activo
                 </span>
               ) : (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                   <CloudOff className="h-3 w-3" />
                   Cola Local (OAuth2 pendiente en .env)
                 </span>
@@ -316,7 +316,7 @@ export function TreasuryDashboard() {
             <select
               value={syncFilter}
               onChange={(e) => setSyncFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700"
             >
               <option value="TODOS">Todos los estados</option>
               <option value="PENDIENTE_SYNC">PENDIENTE_SYNC</option>
@@ -328,7 +328,7 @@ export function TreasuryDashboard() {
               type="button"
               disabled={forceSafeBoxSync.isPending}
               onClick={() => void handleForceSync()}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 shrink-0 text-emerald-600 ${
@@ -361,25 +361,25 @@ export function TreasuryDashboard() {
             <tbody className="divide-y divide-slate-100">
               {(safeBoxData?.retiros ?? []).map((r) => (
                 <tr key={r.retiro_id} className="hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-sm font-bold text-slate-700">
                     #{r.retiro_id}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-slate-600">
                     <p>{new Date(r.fecha_retiro).toLocaleString('es-AR')}</p>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-xs text-slate-400">
                       Caja #{r.caja_sesion_id} · Intentos: {r.sync_intentos}
                     </span>
                   </td>
-                  <td className="min-w-[160px] px-4 py-3 text-xs text-slate-700">{r.observaciones ?? '—'}</td>
+                  <td className="min-w-[160px] px-4 py-3 text-sm text-slate-700">{r.observaciones ?? '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <SyncStatusBadge status={r.sync_status} />
                     {r.fecha_sincronizacion && (
-                      <span className="mt-0.5 block text-[10px] tabular-nums text-slate-400">
+                      <span className="mt-0.5 block text-xs tabular-nums text-slate-400">
                         {new Date(r.fecha_sincronizacion).toLocaleString('es-AR')}
                       </span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums text-slate-900">
+                  <td className="whitespace-nowrap px-4 py-3 text-right text-base font-extrabold tabular-nums text-slate-900">
                     {formatCurrencyARS(r.monto)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -388,7 +388,7 @@ export function TreasuryDashboard() {
                         type="button"
                         disabled={retrySafeBoxWithdrawal.isPending}
                         onClick={() => void handleRetryItem(r.retiro_id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                       >
                         <RefreshCw className="h-3 w-3 text-emerald-600" />
                         Reintentar

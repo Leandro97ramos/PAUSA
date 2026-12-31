@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, Minus, Plus, Search, Trash2, X, Zap } from 'lucide-react';
+import { CheckCircle2, Loader2, Minus, Plus, Search, Trash2, X, Zap } from 'lucide-react';
+import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { usePosMutations, usePosProductSearch, useQuickSalesQuery } from '../hooks/usePos';
 import type {
@@ -67,7 +70,7 @@ function PaymentMethodBadges({
   if (list.length === 0) {
     return (
       <div className={`mt-1 flex flex-wrap gap-1 ${alignClass}`}>
-        <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+        <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
           Sin dato
         </span>
       </div>
@@ -79,7 +82,7 @@ function PaymentMethodBadges({
       {list.map((p, idx) => (
         <span
           key={`${p.codigo}-${idx}`}
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${paymentMethodBadgeClass(
+          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold ${paymentMethodBadgeClass(
             p.codigo
           )}`}
         >
@@ -100,14 +103,47 @@ export function QuickSaleReconciliationModal({
 
   const [selectedQuickSale, setSelectedQuickSale] = useState<QuickSalePendingRecord | null>(null);
   const [productQuery, setProductQuery] = useState('');
+  const debouncedProductQuery = useDebouncedValue(productQuery, 200);
+  const [dropdownEl, setDropdownEl] = useState<HTMLDivElement | null>(null);
+  const [listScrollEl, setListScrollEl] = useState<HTMLDivElement | null>(null);
   const [draftImputations, setDraftImputations] = useState<DraftImputation[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<string[]>([]);
 
-  const { data: catalogSearch } = usePosProductSearch(
-    { q: productQuery, page: 0, size: 10 },
-    isOpen && Boolean(selectedQuickSale) && productQuery.trim().length > 0
+  const trimmedProductQuery = debouncedProductQuery.trim();
+  const { data: catalogSearch, isFetching: isFetchingProducts } = usePosProductSearch(
+    { q: trimmedProductQuery, page: 0, size: 50 },
+    isOpen && Boolean(selectedQuickSale) && trimmedProductQuery.length > 0
   );
+  const productSuggestions = catalogSearch?.items ?? [];
+  const isWaitingProductSearch =
+    productQuery.trim().length > 0 &&
+    (productQuery.trim() !== trimmedProductQuery || isFetchingProducts);
+
+  const {
+    visibleItems: visibleProductSuggestions,
+    hasMore: hasMoreProducts,
+    sentinelRef: productsSentinelRef,
+  } = useLazyLoadList(productSuggestions, {
+    batchSize: 25,
+    resetKey: trimmedProductQuery,
+    root: dropdownEl,
+    rootMargin: '80px',
+  });
+
+  const {
+    visibleItems: visibleQuickSales,
+    visibleCount: visibleQuickSalesCount,
+    totalCount: totalQuickSalesCount,
+    hasMore: hasMoreQuickSales,
+    sentinelRef: quickSalesSentinelRef,
+    loadMore: loadMoreQuickSales,
+  } = useLazyLoadList(items, {
+    batchSize: 25,
+    resetKey: filterEstado,
+    root: listScrollEl,
+    rootMargin: '160px',
+  });
 
   if (!isOpen) {
     return null;
@@ -281,7 +317,7 @@ export function QuickSaleReconciliationModal({
                   {formatCurrencyARS(saldoPendiente)}
                 </p>
                 <div className="mt-1">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
                     Medio de pago
                   </span>
                   <PaymentMethodBadges mediosPago={selectedQuickSale.medios_pago} />
@@ -306,7 +342,7 @@ export function QuickSaleReconciliationModal({
                 >
                   {formatCurrencyARS(resto)}
                 </p>
-                <span className="text-[11px] font-medium text-slate-500">
+                <span className="text-xs font-medium text-slate-500">
                   {resto === 0
                     ? 'Conciliación completa'
                     : resto < 0
@@ -324,37 +360,79 @@ export function QuickSaleReconciliationModal({
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
                 placeholder="Buscar producto del catálogo para imputar (ej. Agua, Doritos, 779...)..."
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-9 text-sm focus:border-emerald-500 focus:outline-none"
               />
-              {productQuery.trim() && (catalogSearch?.items.length ?? 0) > 0 && (
-                <div className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                  {catalogSearch!.items.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => addProductToImputation(p)}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-emerald-50"
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <ProductThumbnail
-                          src={p.imagen_url}
-                          alt={p.nombre}
-                          className="h-9 w-9"
-                          iconClassName="h-4 w-4"
-                        />
-                        <span className="min-w-0">
-                          <strong className="block truncate text-slate-900">{p.nombre}</strong>
-                          <span className="font-mono text-xs text-slate-500">
-                            {p.codigo_barras} · Stock: {p.stock_actual}
+              {isWaitingProductSearch && (
+                <Loader2 className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400" />
+              )}
+              {productQuery.trim() && (
+                <div
+                  ref={setDropdownEl}
+                  className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
+                >
+                  {isWaitingProductSearch && productSuggestions.length === 0 ? (
+                    <div className="divide-y divide-slate-100 py-1" aria-label="Buscando productos">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="flex animate-pulse items-center justify-between gap-3 px-4 py-2.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="h-9 w-9 shrink-0 rounded-lg bg-slate-200" />
+                            <div className="space-y-1.5">
+                              <div className="h-3.5 w-40 rounded bg-slate-200" />
+                              <div className="h-3 w-28 rounded bg-slate-100" />
+                            </div>
+                          </div>
+                          <div className="h-4 w-16 rounded bg-slate-200" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : productSuggestions.length === 0 ? (
+                    <div className="px-4 py-3 text-xs text-slate-500">
+                      Sin coincidencias para "{productQuery.trim()}".
+                    </div>
+                  ) : (
+                    <>
+                      {visibleProductSuggestions.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => addProductToImputation(p)}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-emerald-50"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <ProductThumbnail
+                              src={p.imagen_url}
+                              alt={p.nombre}
+                              className="h-9 w-9"
+                              iconClassName="h-4 w-4"
+                            />
+                            <span className="min-w-0">
+                              <strong className="block truncate text-slate-900">{p.nombre}</strong>
+                              <span className="font-mono text-xs text-slate-500">
+                                {p.codigo_barras} · Stock: {p.stock_actual}
+                              </span>
+                            </span>
                           </span>
-                        </span>
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700">
-                        <Plus className="h-3.5 w-3.5" />
-                        {formatCurrencyARS(p.precio_lista_1)}
-                      </span>
-                    </button>
-                  ))}
+                          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700">
+                            <Plus className="h-3.5 w-3.5" />
+                            {formatCurrencyARS(p.precio_lista_1)}
+                          </span>
+                        </button>
+                      ))}
+                      {hasMoreProducts && (
+                        <div
+                          ref={productsSentinelRef}
+                          className="flex items-center justify-center gap-1.5 border-t border-slate-100 px-4 py-2 text-xs text-slate-500"
+                        >
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                          Cargando más... ({visibleProductSuggestions.length} de{' '}
+                          {productSuggestions.length})
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -386,7 +464,7 @@ export function QuickSaleReconciliationModal({
                             />
                             <div className="min-w-0">
                               <p className="font-semibold text-slate-900">{imp.producto.nombre}</p>
-                              <p className="font-mono text-[11px] text-slate-500">
+                              <p className="font-mono text-xs text-slate-500">
                                 {imp.producto.codigo_barras}
                               </p>
                             </div>
@@ -533,78 +611,88 @@ export function QuickSaleReconciliationModal({
               <span className="text-xs text-slate-500">{items.length} registro(s)</span>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div ref={setListScrollEl} className="min-h-0 flex-1 overflow-auto">
               {isLoading ? (
                 <div className="p-8 text-center text-sm text-slate-500">Cargando bandeja F10...</div>
               ) : (
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
-                  <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
-                    <tr>
-                      <th className="px-4 py-3">Venta / Hora</th>
-                      <th className="px-4 py-3">Descripción Manual</th>
-                      <th className="px-4 py-3 text-right">Monto Original</th>
-                      <th className="px-4 py-3 text-right">Saldo Pendiente</th>
-                      <th className="px-4 py-3 text-center">Estado</th>
-                      <th className="px-4 py-3 text-right">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {items.map((item) => {
-                      const badge = statusBadge(item.estado);
-                      return (
-                        <tr key={item.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 text-xs text-slate-600">
-                            <span className="font-mono font-bold text-slate-800">
-                              #{item.venta_id}
-                            </span>{' '}
-                            · {new Date(item.fecha_venta).toLocaleString('es-AR')}
-                          </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900">
-                            {item.descripcion_manual}
-                          </td>
-                          <td className="px-4 py-3 text-right font-medium text-slate-700">
-                            <div>{formatCurrencyARS(item.monto_original)}</div>
-                            <PaymentMethodBadges mediosPago={item.medios_pago} align="right" />
-                          </td>
-                          <td className="px-4 py-3 text-right font-bold text-slate-900">
-                            {formatCurrencyARS(item.saldo_pendiente)}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}
-                            >
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {item.estado === 'EN_ESPERA' ? (
-                              <button
-                                type="button"
-                                onClick={() => startReconcile(item)}
-                                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                <>
+                  <table className="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
+                      <tr>
+                        <th className="px-4 py-3">Venta / Hora</th>
+                        <th className="px-4 py-3">Descripción Manual</th>
+                        <th className="px-4 py-3 text-right">Monto Original</th>
+                        <th className="px-4 py-3 text-right">Saldo Pendiente</th>
+                        <th className="px-4 py-3 text-center">Estado</th>
+                        <th className="px-4 py-3 text-right">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {visibleQuickSales.map((item) => {
+                        const badge = statusBadge(item.estado);
+                        return (
+                          <tr key={item.id} className="hover:bg-slate-50/70">
+                            <td className="px-4 py-3 text-sm text-slate-600">
+                              <span className="font-mono font-bold text-slate-800">
+                                #{item.venta_id}
+                              </span>{' '}
+                              · {new Date(item.fecha_venta).toLocaleString('es-AR')}
+                            </td>
+                            <td className="px-4 py-3 text-sm font-semibold text-slate-900">
+                              {item.descripcion_manual}
+                            </td>
+                            <td className="px-4 py-3 text-right text-base font-medium tabular-nums text-slate-700">
+                              <div>{formatCurrencyARS(item.monto_original)}</div>
+                              <PaymentMethodBadges mediosPago={item.medios_pago} align="right" />
+                            </td>
+                            <td className="px-4 py-3 text-right text-base font-bold tabular-nums text-slate-900">
+                              {formatCurrencyARS(item.saldo_pendiente)}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}
                               >
-                                Conciliar
-                              </button>
-                            ) : (
-                              <span className="text-xs text-slate-400">
-                                {item.imputaciones.length > 0
-                                  ? `${item.imputaciones.length} prod.`
-                                  : 'Cerrada'}
+                                {badge.label}
                               </span>
-                            )}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {item.estado === 'EN_ESPERA' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => startReconcile(item)}
+                                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                                >
+                                  Conciliar
+                                </button>
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  {item.imputaciones.length > 0
+                                    ? `${item.imputaciones.length} prod.`
+                                    : 'Cerrada'}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {items.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                            No hay artículos rápidos F10 en esta vista.
                           </td>
                         </tr>
-                      );
-                    })}
-                    {items.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
-                          No hay artículos rápidos F10 en esta vista.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                      )}
+                    </tbody>
+                  </table>
+                  <LazyLoadFooter
+                    visibleCount={visibleQuickSalesCount}
+                    totalCount={totalQuickSalesCount}
+                    hasMore={hasMoreQuickSales}
+                    sentinelRef={quickSalesSentinelRef}
+                    onLoadMore={loadMoreQuickSales}
+                    itemLabel="registros F10"
+                  />
+                </>
               )}
             </div>
           </>

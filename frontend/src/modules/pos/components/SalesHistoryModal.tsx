@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowRight, Loader2, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { useSalesHistoryQuery } from '../hooks/usePos';
@@ -17,6 +18,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
   const navigate = useNavigate();
   const [soloTurnoActual, setSoloTurnoActual] = useState(true);
   const [searchText, setSearchText] = useState('');
+  const debouncedSearchText = useDebouncedValue(searchText, 200);
   const [metodoPagoId, setMetodoPagoId] = useState<string>('');
   const [quickFilter, setQuickFilter] = useState<QuickStatusFilter>('TODOS');
   const [page, setPage] = useState(0);
@@ -25,10 +27,10 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
   const { data: paymentCatalogue } = useCatalogue('METODOS_PAGO', false);
   const paymentMethods = paymentCatalogue?.items ?? [];
 
-  const { data, isLoading } = useSalesHistoryQuery(
+  const { data, isLoading, isFetching } = useSalesHistoryQuery(
     {
       soloTurnoActual,
-      q: searchText.trim() || undefined,
+      q: debouncedSearchText.trim() || undefined,
       metodoPagoId: metodoPagoId ? Number(metodoPagoId) : undefined,
       estado: quickFilter === 'CONFIRMADA' ? 'CONFIRMADA' : undefined,
       conDevolucion: quickFilter === 'DEVUELTAS' ? true : undefined,
@@ -38,6 +40,7 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
     },
     isOpen
   );
+  const isWaitingSearch = searchText.trim() !== debouncedSearchText.trim() || isFetching;
 
   if (!isOpen) {
     return null;
@@ -133,8 +136,11 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
                     setPage(0);
                   }}
                   placeholder="Comprobante, producto o cliente..."
-                  className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-xs focus:border-emerald-500 focus:outline-none"
                 />
+                {isWaitingSearch && (
+                  <Loader2 className="pointer-events-none absolute right-2.5 top-2 h-3.5 w-3.5 animate-spin text-slate-400" />
+                )}
               </div>
 
               <div className="sm:col-span-3">
@@ -177,7 +183,17 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
 
           <div className="min-h-0 flex-1 overflow-auto">
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-slate-500">Cargando ventas...</div>
+              <div className="divide-y divide-slate-100 p-4" aria-label="Cargando ventas">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex animate-pulse items-center justify-between gap-4 py-3">
+                    <div className="h-4 w-16 rounded bg-slate-200" />
+                    <div className="h-4 w-28 rounded bg-slate-100" />
+                    <div className="h-4 w-40 rounded bg-slate-200" />
+                    <div className="h-4 w-24 rounded bg-slate-100" />
+                    <div className="h-4 w-20 rounded bg-slate-200" />
+                  </div>
+                ))}
+              </div>
             ) : (
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
@@ -194,34 +210,34 @@ export function SalesHistoryModal({ isOpen, onClose }: SalesHistoryModalProps) {
                 <tbody className="divide-y divide-slate-100">
                   {items.map((sale) => (
                     <tr key={sale.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">
+                      <td className="px-4 py-3 font-mono text-sm font-bold text-slate-700">
                         <div>#{sale.id}</div>
                         {sale.nro_comprobante && (
-                          <div className="text-[10px] font-normal text-slate-500">
+                          <div className="text-xs font-normal text-slate-500">
                             {sale.nro_comprobante}
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="px-4 py-3 text-sm text-slate-600">
                         {new Date(sale.fecha).toLocaleString('es-AR')}
                         {sale.cliente_nombre && (
-                          <div className="text-[11px] font-medium text-slate-500">
+                          <div className="text-xs font-medium text-slate-500">
                             {sale.cliente_nombre}
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-700">
+                      <td className="px-4 py-3 text-sm text-slate-700">
                         {sale.items.map((i) => `${i.cantidad}x ${i.nombre}`).join(', ')}
                         {sale.tiene_f10 && (
-                          <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
                             art. rápido
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="px-4 py-3 text-sm text-slate-600">
                         {sale.pagos.map((p) => `${p.metodo_nombre}: ${formatCurrencyARS(p.monto)}`).join(' + ')}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">
+                      <td className="px-4 py-3 text-right text-base font-bold tabular-nums text-slate-900">
                         {formatCurrencyARS(sale.total)}
                       </td>
                       <td className="px-4 py-3 text-center">

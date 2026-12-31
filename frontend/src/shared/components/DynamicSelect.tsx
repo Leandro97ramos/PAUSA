@@ -62,14 +62,14 @@ export function DynamicSelect({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-semibold text-slate-700">
+        <label className="block text-sm font-semibold text-slate-700">
           {label} {required && <span className="text-rose-500">*</span>}
         </label>
         {allowQuickAdd && (
           <button
             type="button"
             onClick={() => setShowQuickAdd((prev) => !prev)}
-            className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-700 hover:underline"
+            className="inline-flex items-center gap-0.5 text-xs font-medium text-emerald-700 hover:underline"
           >
             <Plus className="h-3 w-3" />
             Nuevo
@@ -113,18 +113,18 @@ export function DynamicSelect({
                 }
               }}
               placeholder={`Agregar en ${label.toLowerCase()}...`}
-              className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
             <button
               type="button"
               disabled={!quickInput.trim() || exactMatch || createMutation.isPending}
               onClick={() => void handleQuickCreate()}
-              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
               {createMutation.isPending ? '...' : '+ Crear'}
             </button>
           </div>
-          {quickError && <p className="text-[11px] text-rose-600">{quickError}</p>}
+          {quickError && <p className="text-xs text-rose-600">{quickError}</p>}
         </div>
       )}
     </div>

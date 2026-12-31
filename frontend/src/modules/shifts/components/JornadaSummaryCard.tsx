@@ -26,29 +26,29 @@ export function JornadaSummaryCard({ summary }: JornadaSummaryCardProps) {
     <div className="space-y-4 text-sm">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <span className="text-[11px] font-medium text-slate-500">Fondo Inicial</span>
-          <p className="mt-0.5 text-sm font-bold text-slate-900">
+          <span className="text-xs font-medium text-slate-500">Fondo Inicial</span>
+          <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">
             {formatCurrencyARS(jornada.fondo_inicial)}
           </p>
         </div>
         <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
-          <span className="text-[11px] font-medium text-emerald-800">Total Ventas</span>
-          <p className="mt-0.5 text-sm font-bold text-emerald-950">
+          <span className="text-xs font-medium text-emerald-800">Total Ventas</span>
+          <p className="mt-0.5 text-xl font-bold tabular-nums text-emerald-950">
             {formatCurrencyARS(totalVentas)}
           </p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <span className="text-[11px] font-medium text-slate-500">Saldo Final Real</span>
-          <p className="mt-0.5 text-sm font-bold text-slate-900">
+          <span className="text-xs font-medium text-slate-500">Saldo Final Real</span>
+          <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">
             {jornada.saldo_final_consolidado != null
               ? formatCurrencyARS(jornada.saldo_final_consolidado)
               : 'En curso'}
           </p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <span className="text-[11px] font-medium text-slate-500">Diferencia Acum.</span>
+          <span className="text-xs font-medium text-slate-500">Diferencia Acum.</span>
           <p
-            className={`mt-0.5 text-sm font-bold ${
+            className={`mt-0.5 text-xl font-bold tabular-nums ${
               diferencia_acumulada === 0
                 ? 'text-emerald-700'
                 : diferencia_acumulada > 0
@@ -114,8 +114,8 @@ export function JornadaSummaryCard({ summary }: JornadaSummaryCardProps) {
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="min-w-full divide-y divide-slate-200 text-xs">
-          <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
             <tr>
               <th className="px-3 py-2">#</th>
               <th className="px-3 py-2">Turno / Empleado</th>

@@ -124,7 +124,7 @@ export function PaymentMethodsChart({ data }: { data: PaymentMethodBreakdownDto[
               />
               <div className="min-w-0">
                 <p className="truncate font-bold text-slate-800">{m.nombre}</p>
-                <span className="text-[11px] tabular-nums text-slate-500">
+                <span className="text-xs tabular-nums text-slate-500">
                   {m.cantidad_operaciones} op. · {m.porcentaje}%
                 </span>
               </div>

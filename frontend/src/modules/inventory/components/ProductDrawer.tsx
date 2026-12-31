@@ -437,7 +437,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                     />
                     {!isEditing && (
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500">
                         Opcional: si lo dejás vacío se genera un código interno automático para este kiosco.
                       </p>
                     )}
@@ -549,7 +549,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       ))}
                     </select>
                     {selectedIvaPercentage !== null && (
-                      <p className="mt-1 text-[11px] text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500">
                         Alícuota seleccionada: <strong>{selectedIvaPercentage}%</strong> (costo ya
                         incluye IVA)
                       </p>
@@ -625,7 +625,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                       />
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-emerald-800/80">
+                  <p className="mt-1.5 text-xs text-emerald-800/80">
                     Podés editar el <strong>Margen %</strong> o escribir el{' '}
                     <strong>Precio Final</strong> directamente para recalcular el margen automático.
                   </p>
@@ -673,18 +673,18 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                           </span>
                           <div className="mt-1.5 grid grid-cols-2 gap-2">
                             <div>
-                              <label className="block text-[10px] text-slate-500">Margen %</label>
+                              <label className="block text-xs text-slate-500">Margen %</label>
                               <input
                                 type="number"
                                 step="0.01"
                                 placeholder="Opcional"
                                 value={m}
                                 onChange={(e) => handleMarginChange(idx, e.target.value)}
-                                className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
                               />
                             </div>
                             <div>
-                              <label className="block text-[10px] text-slate-500">
+                              <label className="block text-xs text-slate-500">
                                 Precio Final
                               </label>
                               <input
@@ -694,7 +694,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                                 placeholder="Opcional"
                                 value={displayFinal}
                                 onChange={(e) => handleFinalPriceChange(idx, e.target.value)}
-                                className="w-full rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-800"
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-sm font-semibold text-slate-800"
                               />
                             </div>
                           </div>

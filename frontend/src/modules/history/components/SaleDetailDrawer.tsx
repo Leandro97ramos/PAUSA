@@ -58,18 +58,18 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
             ) : (
               <div className="space-y-6">
                 {/* Resumen cabecera */}
-                <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 md:grid-cols-3">
                   <div>
-                    <span className="text-slate-500">Fecha / Hora</span>
+                    <span className="text-xs text-slate-500">Fecha / Hora</span>
                     <p className="mt-0.5 font-semibold text-slate-900">
                       {new Date(sale.fecha).toLocaleString('es-AR')}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Estado</span>
+                    <span className="text-xs text-slate-500">Estado</span>
                     <p className="mt-0.5">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${
                           sale.estado === 'CONFIRMADA'
                             ? 'bg-emerald-100 text-emerald-800'
                             : sale.estado === 'DEVUELTA_PARCIAL'
@@ -82,25 +82,25 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Total Venta</span>
-                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                    <span className="text-xs text-slate-500">Total Venta</span>
+                    <p className="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900">
                       {formatCurrencyARS(sale.total)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Operador</span>
+                    <span className="text-xs text-slate-500">Operador</span>
                     <p className="mt-0.5 font-semibold text-slate-800">
                       {sale.empleado_nombre ?? `Usuario #${sale.user_id}`}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Cliente</span>
+                    <span className="text-xs text-slate-500">Cliente</span>
                     <p className="mt-0.5 font-semibold text-slate-800">
                       {sale.cliente_nombre ?? (sale.cliente_id ? `Cliente #${sale.cliente_id}` : 'Consumidor final')}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Turno / Jornada</span>
+                    <span className="text-xs text-slate-500">Turno / Jornada</span>
                     <p className="mt-0.5 font-mono font-semibold text-slate-800">
                       T#{sale.turno_id}
                       {sale.jornada_id != null ? ` · J#${sale.jornada_id}` : ''}
@@ -114,8 +114,8 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                     Ítems ({sale.items.length})
                   </h3>
                   <div className="overflow-x-auto rounded-lg border border-slate-200">
-                    <table className="min-w-full divide-y divide-slate-200 text-xs">
-                      <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
+                    <table className="min-w-full divide-y divide-slate-200 text-sm">
+                      <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                         <tr>
                           <th className="px-3 py-2">Producto / Descripción</th>
                           <th className="px-3 py-2 text-center">Cant.</th>
@@ -130,7 +130,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                             <td className="px-3 py-2 font-medium text-slate-900">
                               <span>{item.nombre}</span>
                               {item.es_rapido && (
-                                <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                <span className="ml-1.5 inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
                                   art. rápido
                                 </span>
                               )}
@@ -163,11 +163,11 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                   <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Medios de Pago
                   </h3>
-                  <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+                  <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-sm">
                     {sale.pagos.map((p) => (
                       <div key={p.id} className="flex items-center justify-between">
                         <span className="font-medium text-slate-700">{p.metodo_nombre}</span>
-                        <span className="font-bold text-slate-900">
+                        <span className="text-base font-bold tabular-nums text-slate-900">
                           {formatCurrencyARS(p.monto)}
                         </span>
                       </div>
@@ -185,7 +185,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                       {sale.devoluciones.map((ret) => (
                         <div
                           key={ret.id}
-                          className="rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-xs"
+                          className="rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-sm"
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-rose-900">
@@ -219,7 +219,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                   <button
                     type="button"
                     onClick={() => setReturnModalSaleId(sale.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Registrar Devolución
@@ -229,7 +229,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
                   <button
                     type="button"
                     onClick={() => setReconcileOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
                   >
                     <Zap className="h-3.5 w-3.5" />
                     Conciliar art. rápido
@@ -240,7 +240,7 @@ export function SaleDetailDrawer({ saleId, onClose }: SaleDetailDrawerProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
               >
                 Cerrar
               </button>

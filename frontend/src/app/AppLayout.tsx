@@ -199,20 +199,20 @@ export function AppLayout() {
       <div className="mt-3 space-y-2.5">
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <span className="text-xs text-slate-500">Ganado en el turno</span>
-          <p className="text-lg font-bold text-slate-900">
+          <p className="text-xl font-bold tabular-nums text-slate-900">
             {formatCurrencyARS(cashDashboard?.ganado_turno ?? 0)}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="min-w-0 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5">
-            <span className="block truncate text-[11px] text-emerald-800">Caja Efectivo</span>
-            <p className="truncate text-sm font-bold text-emerald-950">
+            <span className="block truncate text-xs text-emerald-800">Caja Efectivo</span>
+            <p className="truncate text-base font-bold tabular-nums text-emerald-950">
               {formatCurrencyARS(cashDashboard?.efectivo_teorico ?? 0)}
             </p>
           </div>
           <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-            <span className="block truncate text-[11px] text-slate-500">Transferencias</span>
-            <p className="truncate text-sm font-semibold text-slate-900">
+            <span className="block truncate text-xs text-slate-500">Transferencias</span>
+            <p className="truncate text-base font-bold tabular-nums text-slate-900">
               {formatCurrencyARS(cashDashboard?.ventas_transferencia ?? 0)}
             </p>
           </div>
@@ -227,49 +227,49 @@ export function AppLayout() {
         <button
           type="button"
           onClick={() => onAction(showSalesHistoryModal)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
           <span className="flex min-w-0 items-center gap-2">
             <ReceiptText className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="truncate">Historial de Ventas</span>
           </span>
-          <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px]">F6</kbd>
+          <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs">F6</kbd>
         </button>
 
         <button
           type="button"
           onClick={() => onAction(showQuickSalesTrayModal)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
           <span className="flex min-w-0 items-center gap-2">
             <Zap className="h-4 w-4 shrink-0 text-amber-500" />
             <span className="truncate">Artículos Rápidos (F10)</span>
           </span>
           {pendingQuickSales.length > 0 ? (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
               {pendingQuickSales.length}
             </span>
           ) : (
-            <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px]">F7</kbd>
+            <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs">F7</kbd>
           )}
         </button>
 
         <button
           type="button"
           onClick={() => onAction(() => showQuickMovementModal(false))}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
           <span className="flex min-w-0 items-center gap-2">
             <ArrowLeftRight className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="truncate">Realizar Movimiento</span>
           </span>
-          <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold">Alt+M</kbd>
+          <kbd className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold">Alt+M</kbd>
         </button>
 
         <button
           type="button"
           onClick={() => onAction(() => navigate('/treasury'))}
-          className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+          className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <Vault className="h-4 w-4 shrink-0 text-slate-500" />
           <span className="truncate">Control de Cajas (Local / Externa)</span>
@@ -281,7 +281,7 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={() => onAction(showHandoverModal)}
-                className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
               >
                 <RefreshCw className="h-4 w-4 shrink-0 text-emerald-600" />
                 <span className="truncate">Relevo Rápido</span>
@@ -290,7 +290,7 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => onAction(isDayOpen ? showEndDayModal : showCloseShiftModal)}
-              className="flex w-full items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-left text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              className="flex w-full items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-left text-sm font-semibold text-rose-800 hover:bg-rose-100"
             >
               <Square className="h-4 w-4 shrink-0 text-rose-600" />
               <span className="truncate">
@@ -302,7 +302,7 @@ export function AppLayout() {
           <button
             type="button"
             onClick={() => onAction(showStartDayModal)}
-            className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
           >
             <Play className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="truncate">Iniciar Día</span>
@@ -368,7 +368,7 @@ export function AppLayout() {
                 {!leftCollapsed && <span className="truncate">{label}</span>}
               </span>
               {!leftCollapsed && (
-                <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
                   {shortcut}
                 </kbd>
               )}
@@ -376,12 +376,12 @@ export function AppLayout() {
           ))}
         </nav>
 
-        <div className={`shrink-0 space-y-2 border-t border-slate-800 text-xs ${leftCollapsed ? 'p-3' : 'p-3.5'}`}>
+        <div className={`shrink-0 space-y-2 border-t border-slate-800 text-sm ${leftCollapsed ? 'p-3' : 'p-3.5'}`}>
           <div className={`flex items-center ${leftCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
             {!leftCollapsed && (
               <div className="min-w-0">
-                <p className="truncate font-semibold text-white">{user?.nombre ?? 'Usuario'}</p>
-                <p className="truncate text-[11px] text-slate-400">
+                <p className="truncate text-sm font-semibold text-white">{user?.nombre ?? 'Usuario'}</p>
+                <p className="truncate text-xs text-slate-400">
                   @{user?.username} · {user?.rol}
                 </p>
               </div>
@@ -444,18 +444,18 @@ export function AppLayout() {
                     <Icon className="h-4 w-4 shrink-0" />
                     <span className="truncate">{label}</span>
                   </span>
-                  <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                  <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
                     {shortcut}
                   </kbd>
                 </NavLink>
               ))}
             </nav>
 
-            <div className="shrink-0 border-t border-slate-800 p-4 text-xs">
+            <div className="shrink-0 border-t border-slate-800 p-4 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-white">{user?.nombre ?? 'Usuario'}</p>
-                  <p className="truncate text-[11px] text-slate-400">
+                  <p className="truncate text-sm font-semibold text-white">{user?.nombre ?? 'Usuario'}</p>
+                  <p className="truncate text-xs text-slate-400">
                     @{user?.username} · {user?.rol}
                   </p>
                 </div>
@@ -499,11 +499,11 @@ export function AppLayout() {
 
               {/* Badge Jornada */}
               {isDayOpen && currentDay?.jornada ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                   <span className="hidden sm:inline">Jornada</span>#{currentDay.jornada.id}
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                   <span className="sm:hidden">Sin día</span>
                   <span className="hidden sm:inline">Sin jornada</span>
                 </span>
@@ -511,15 +511,15 @@ export function AppLayout() {
 
               {/* Badge Turno */}
               {isShiftOpen && currentShift ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-                  <span className="max-w-[96px] truncate sm:max-w-none">{currentShift.tipo_turno}</span>
+                  <span className="max-w-[8rem] truncate sm:max-w-none">{currentShift.tipo_turno}</span>
                   <span className="hidden font-medium text-emerald-800 md:inline">
                     · {currentShift.horas_transcurridas} hs
                   </span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
                   Sin turno
                 </span>
@@ -528,10 +528,10 @@ export function AppLayout() {
               {/* Badge Empleado Operador */}
               <span
                 title={`Operador: ${operatorLabel}`}
-                className="inline-flex min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                className="inline-flex min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700"
               >
                 <User className="h-3 w-3 shrink-0 text-slate-400" />
-                <span className="max-w-[110px] truncate sm:max-w-[180px]">{operatorLabel}</span>
+                <span className="max-w-[10rem] truncate sm:max-w-[12rem]">{operatorLabel}</span>
               </span>
             </div>
 
@@ -543,7 +543,7 @@ export function AppLayout() {
                     <button
                       type="button"
                       onClick={showHandoverModal}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
                     >
                       <RefreshCw className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       <span>
@@ -554,7 +554,7 @@ export function AppLayout() {
                   <button
                     type="button"
                     onClick={isDayOpen ? showEndDayModal : showCloseShiftModal}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-sm font-semibold text-rose-800 transition-colors hover:bg-rose-100"
                   >
                     <Square className="h-3.5 w-3.5 shrink-0 text-rose-600" />
                     {isDayOpen ? (
@@ -572,7 +572,7 @@ export function AppLayout() {
                 <button
                   type="button"
                   onClick={showStartDayModal}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-emerald-600 px-2.5 py-1 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
                 >
                   <Play className="h-3.5 w-3.5 shrink-0" />
                   <span>Iniciar Día</span>
@@ -587,12 +587,12 @@ export function AppLayout() {
                 type="button"
                 onClick={() => setMobileRightDrawerOpen(true)}
                 aria-label="Abrir panel de actividad"
-                className="relative inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 xl:hidden"
+                className="relative inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50 xl:hidden"
               >
                 <PanelRightOpen className="h-3.5 w-3.5 shrink-0 text-slate-600" />
                 <span className="hidden sm:inline">Actividad</span>
                 {pendingQuickSales.length > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-xs font-bold text-white">
                     {pendingQuickSales.length}
                   </span>
                 )}
@@ -654,7 +654,7 @@ export function AppLayout() {
               >
                 <Zap className="h-4 w-4" />
                 {pendingQuickSales.length > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">
+                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-xs font-bold text-white">
                     {pendingQuickSales.length}
                   </span>
                 )}
@@ -725,7 +725,7 @@ export function AppLayout() {
                 </h2>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                       isShiftOpen
                         ? 'bg-emerald-100 text-emerald-800'
                         : 'bg-amber-100 text-amber-800'
@@ -770,7 +770,7 @@ export function AppLayout() {
                   Actividad
                 </h2>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
                     isShiftOpen
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-amber-100 text-amber-800'

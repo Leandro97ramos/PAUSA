@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Clock, Eye, RotateCcw, Search, Zap } from 'lucide-react';
+import { Clock, Eye, Loader2, RotateCcw, Search, Zap } from 'lucide-react';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import {
@@ -17,6 +18,7 @@ interface SalesHistoryTabProps {
 
 export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabProps) {
   const [searchText, setSearchText] = useState('');
+  const debouncedSearchText = useDebouncedValue(searchText, 200);
   const [metodoPagoId, setMetodoPagoId] = useState('');
   const [estado, setEstado] = useState('TODOS');
   const [empleadoId, setEmpleadoId] = useState('');
@@ -53,7 +55,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
     jornadaId: scopeState.scope === 'jornada' ? (scopeState.activeJornadaId ?? undefined) : undefined,
     desde: scopeState.scope === 'historico' ? toLocalStartOfDayIso(scopeState.desde) : undefined,
     hasta: scopeState.scope === 'historico' ? toLocalEndOfDayIso(scopeState.hasta) : undefined,
-    q: searchText.trim() || undefined,
+    q: debouncedSearchText.trim() || undefined,
     metodoPagoId: metodoPagoId ? Number(metodoPagoId) : undefined,
     estado: estado !== 'TODOS' ? estado : undefined,
     empleadoId: empleadoId ? Number(empleadoId) : undefined,
@@ -63,7 +65,8 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
     size: 20,
   };
 
-  const { data, isLoading, isError, error } = useHistorySalesQuery(queryParams, !missingOpenScope);
+  const { data, isLoading, isFetching, isError, error } = useHistorySalesQuery(queryParams, !missingOpenScope);
+  const isWaitingSearch = searchText.trim() !== debouncedSearchText.trim() || isFetching;
 
   if (missingOpenScope) {
     return (
@@ -99,8 +102,11 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
                 setPage(0);
               }}
               placeholder="Comprobante, producto o cliente..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm focus:border-emerald-500 focus:outline-none"
             />
+            {isWaitingSearch && (
+              <Loader2 className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400" />
+            )}
           </div>
 
           <select
@@ -191,16 +197,16 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
       {/* Barra resumen */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:grid-cols-2">
         <div className="min-w-0">
-          <span className="text-xs font-semibold uppercase text-emerald-800">
+          <span className="text-sm font-semibold uppercase text-emerald-800">
             Cantidad de ventas
           </span>
-          <p className="text-lg font-bold tabular-nums text-emerald-950">{data?.totalElements ?? 0}</p>
+          <p className="text-2xl font-extrabold tabular-nums text-emerald-950">{data?.totalElements ?? 0}</p>
         </div>
         <div className="min-w-0">
-          <span className="text-xs font-semibold uppercase text-emerald-800">
+          <span className="text-sm font-semibold uppercase text-emerald-800">
             Monto total filtrado
           </span>
-          <p className="text-lg font-extrabold tabular-nums text-emerald-950">
+          <p className="text-2xl font-extrabold tabular-nums text-emerald-950">
             {formatCurrencyARS(data?.totalMonto ?? 0)}
           </p>
         </div>
@@ -209,7 +215,18 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
       {/* Tabla */}
       <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {isLoading ? (
-          <div className="p-8 text-center text-sm text-slate-500">Cargando ventas...</div>
+          <div className="divide-y divide-slate-100 p-4" aria-label="Cargando ventas">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex animate-pulse items-center justify-between gap-4 py-3">
+                <div className="h-4 w-28 rounded bg-slate-200" />
+                <div className="h-4 w-24 rounded bg-slate-200" />
+                <div className="h-4 w-24 rounded bg-slate-100" />
+                <div className="h-4 w-36 rounded bg-slate-100" />
+                <div className="h-4 w-20 rounded bg-slate-200" />
+                <div className="h-5 w-20 rounded-full bg-slate-100" />
+              </div>
+            ))}
+          </div>
         ) : isError ? (
           <div className="p-8 text-center text-sm text-rose-600">
             {error instanceof Error ? error.message : 'Error al cargar ventas'}
@@ -230,36 +247,36 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
             <tbody className="divide-y divide-slate-100">
               {items.map((sale) => (
                 <tr key={sale.id} className="hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-slate-600">
                     {new Date(sale.fecha).toLocaleString('es-AR')}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs">
+                  <td className="whitespace-nowrap px-4 py-3 text-sm">
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono font-bold text-slate-800">#{sale.id}</span>
                       {sale.nro_comprobante && (
                         <span className="font-mono text-slate-500">· {sale.nro_comprobante}</span>
                       )}
                       {sale.tiene_f10 && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
                           art. rápido
                         </span>
                       )}
                     </div>
                     {sale.cliente_nombre && (
-                      <div className="mt-0.5 text-[11px] text-slate-500">
+                      <div className="mt-0.5 text-xs text-slate-500">
                         Cliente: {sale.cliente_nombre}
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-700">
                     {sale.empleado_nombre ?? `Usuario #${sale.user_id}`}
                   </td>
-                  <td className="min-w-[160px] px-4 py-3 text-xs text-slate-600">
+                  <td className="min-w-[160px] px-4 py-3 text-sm text-slate-600">
                     {sale.pagos
                       .map((p) => `${p.metodo_nombre}: ${formatCurrencyARS(p.monto)}`)
                       .join(' + ')}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-900">
+                  <td className="whitespace-nowrap px-4 py-3 text-right text-base font-bold tabular-nums text-slate-900">
                     {formatCurrencyARS(sale.total)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-center">
@@ -279,7 +296,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
                     <button
                       type="button"
                       onClick={() => setSelectedSaleId(sale.id)}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Eye className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       Ver detalle
@@ -300,7 +317,7 @@ export function SalesHistoryTab({ scopeState, resetVersion }: SalesHistoryTabPro
       </div>
 
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
           <span>
             Página {page + 1} de {totalPages} ({data?.totalElements ?? 0} ventas)
           </span>

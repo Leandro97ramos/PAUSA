@@ -165,12 +165,12 @@ export function CombinedPaymentModal({
 
           <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
             <div>
-              <span className="text-xs text-slate-500">Total de la Venta</span>
-              <p className="text-lg font-bold text-slate-900">{formatCurrencyARS(saleTotal)}</p>
+              <span className="text-sm text-slate-500">Total de la Venta</span>
+              <p className="text-xl font-bold text-slate-900">{formatCurrencyARS(saleTotal)}</p>
             </div>
             <div>
-              <span className="text-xs text-slate-500">Saldo Restante (a cubrir en Efectivo)</span>
-              <p className="text-lg font-bold text-emerald-700">
+              <span className="text-sm text-slate-500">Saldo Restante (a cubrir en Efectivo)</span>
+              <p className="text-xl font-bold text-emerald-700">
                 {formatCurrencyARS(remainingBalance)}
               </p>
             </div>
@@ -178,7 +178,7 @@ export function CombinedPaymentModal({
 
           {/* Agregar tramo electrónico o Fiado */}
           <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-            <span className="block text-xs font-bold uppercase text-slate-600">
+            <span className="block text-sm font-bold uppercase text-slate-600">
               1. Tramos Electrónicos / Cuenta Corriente (sin vuelto)
             </span>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -204,13 +204,13 @@ export function CombinedPaymentModal({
                 value={legAmountInput}
                 onChange={(e) => setLegAmountInput(e.target.value)}
                 placeholder={`Máx ${remainingBalance}`}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold sm:w-32"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-semibold sm:w-32"
               />
               <button
                 type="button"
                 disabled={remainingBalance <= 0}
                 onClick={handleAddNonCashLeg}
-                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
+                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Agregar
@@ -218,7 +218,7 @@ export function CombinedPaymentModal({
             </div>
 
             {nonCashLegs.length > 0 && (
-              <ul className="divide-y divide-slate-100 pt-2 text-sm">
+              <ul className="divide-y divide-slate-100 pt-2 text-base">
                 {nonCashLegs.map((leg) => (
                   <li key={leg.id} className="flex items-center justify-between py-1.5">
                     <span className="font-medium text-slate-800">{leg.nombre}</span>
@@ -244,7 +244,7 @@ export function CombinedPaymentModal({
 
           {includesFiado && (
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-sm font-semibold text-slate-700">
                 Cliente para Cuenta Corriente (Obligatorio RN-POS-04) *
               </label>
               <select

@@ -24,7 +24,7 @@ export function ConfigAttributeInputs({
   compact = false,
 }: ConfigAttributeInputsProps) {
   const inputClass = compact
-    ? 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs focus:border-emerald-500 focus:outline-none'
+    ? 'rounded-md border border-slate-300 bg-white px-2 py-1 text-sm focus:border-emerald-500 focus:outline-none'
     : 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none';
 
   switch (headerCode.toUpperCase()) {
@@ -33,7 +33,7 @@ export function ConfigAttributeInputs({
         <div className="flex items-center gap-2">
           <div className="w-36">
             {!compact && (
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
                 Porcentaje (%) *
               </label>
             )}
@@ -60,7 +60,7 @@ export function ConfigAttributeInputs({
           <div className="flex flex-wrap items-end gap-2">
             <div>
               {!compact && (
-                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Dirección *
                 </label>
               )}
@@ -86,7 +86,7 @@ export function ConfigAttributeInputs({
 
             <div className="w-32">
               {!compact && (
-                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Múltiplo ($) *
                 </label>
               )}
@@ -103,7 +103,7 @@ export function ConfigAttributeInputs({
               />
             </div>
           </div>
-          <p className="text-[11px] font-medium text-emerald-700">{preview}</p>
+          <p className="text-xs font-medium text-emerald-700">{preview}</p>
         </div>
       );
     }
@@ -112,7 +112,7 @@ export function ConfigAttributeInputs({
       return (
         <div className="w-40">
           {!compact && (
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+            <label className="mb-1 block text-xs font-semibold text-slate-600">
               Valor ($) *
             </label>
           )}
@@ -134,7 +134,7 @@ export function ConfigAttributeInputs({
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-32">
             {!compact && (
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
                 IVA default (%)
               </label>
             )}
@@ -150,7 +150,7 @@ export function ConfigAttributeInputs({
           </div>
           <div className="w-36">
             {!compact && (
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
                 Utilidad sugerida (%)
               </label>
             )}
@@ -180,7 +180,7 @@ export function ConfigAttributeInputs({
             Impacta caja física
           </label>
           <div className="flex items-center gap-1.5">
-            <label className="text-[11px] font-semibold text-slate-600">Comisión (%)</label>
+            <label className="text-xs font-semibold text-slate-600">Comisión (%)</label>
             <input
               type="number"
               step="0.1"
@@ -198,7 +198,7 @@ export function ConfigAttributeInputs({
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-32">
             {!compact && (
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
                 Hora inicio (HH:mm)
               </label>
             )}
@@ -212,7 +212,7 @@ export function ConfigAttributeInputs({
           </div>
           <div className="w-24">
             {!compact && (
-              <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
                 Orden
               </label>
             )}

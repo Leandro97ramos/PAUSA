@@ -175,7 +175,7 @@ export function StartDayModal({ isOpen, onClose }: StartDayModalProps) {
                 Fondo Inicial de Caja ($) *
               </label>
               {(currentDay?.ultimo_saldo_cierre ?? 0) > 0 && (
-                <span className="text-[11px] text-emerald-700">
+                <span className="text-xs text-emerald-700">
                   Cierre anterior: {formatCurrencyARS(currentDay?.ultimo_saldo_cierre ?? 0)}
                 </span>
               )}

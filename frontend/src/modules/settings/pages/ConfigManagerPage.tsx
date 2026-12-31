@@ -6,15 +6,20 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
+  Loader2,
   Lock,
   Pencil,
   Plus,
+  Search,
   Settings2,
   ShieldAlert,
   Truck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
+import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import {
   useCatalogue,
   useConfigHeaders,
@@ -46,6 +51,8 @@ export function ConfigManagerPage() {
 
   const [selectedHeader, setSelectedHeader] = useState('CATEGORIAS');
   const [includeHidden, setIncludeHidden] = useState(true);
+  const [itemSearch, setItemSearch] = useState('');
+  const debouncedItemSearch = useDebouncedValue(itemSearch, 200);
 
   // Form alta de ítem
   const [newName, setNewName] = useState('');
@@ -93,6 +100,39 @@ export function ConfigManagerPage() {
   const selectedHeaderObj = headers.find((h) => h.codigo === selectedHeader);
   const isTypedHeader = hasTypedAttributes(selectedHeader);
 
+  const catalogueItems = useMemo(() => catalogue?.items ?? [], [catalogue]);
+  const normalizeText = (text: string) =>
+    text
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}+/gu, '');
+
+  const normalizedItemSearch = normalizeText(debouncedItemSearch);
+  const isWaitingItemSearch = normalizeText(itemSearch) !== normalizedItemSearch;
+
+  const filteredCatalogueItems = useMemo(() => {
+    if (!normalizedItemSearch) return catalogueItems;
+    return catalogueItems.filter(
+      (item) =>
+        normalizeText(item.nombre).includes(normalizedItemSearch) ||
+        normalizeText(item.codigo).includes(normalizedItemSearch) ||
+        normalizeText(item.descripcion ?? '').includes(normalizedItemSearch)
+    );
+  }, [catalogueItems, normalizedItemSearch]);
+
+  const {
+    visibleItems: visibleCatalogueItems,
+    visibleCount: visibleCatalogueCount,
+    totalCount: totalCatalogueCount,
+    hasMore: hasMoreCatalogueItems,
+    sentinelRef: catalogueSentinelRef,
+    loadMore: loadMoreCatalogueItems,
+  } = useLazyLoadList(filteredCatalogueItems, {
+    batchSize: 25,
+    resetKey: `${selectedHeader}|${includeHidden}|${normalizedItemSearch}`,
+  });
+
   // Agrupar cabeceras por configuracion_tipo (tipoNombre)
   const groupedHeaders = useMemo(() => {
     const groups = new Map<string, ConfigHeader[]>();
@@ -123,6 +163,7 @@ export function ConfigManagerPage() {
     setNewName('');
     setNewDescription('');
     setNewAttrForm(createDefaultAttributeForm(codigo));
+    setItemSearch('');
   };
 
   const handleCreateHeader = async (e: FormEvent) => {
@@ -294,7 +335,7 @@ export function ConfigManagerPage() {
                     setNewHeaderTipoId(firstCat.id);
                   }
                 }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
                 Nueva
@@ -328,7 +369,7 @@ export function ConfigManagerPage() {
               onSubmit={handleCreateHeader}
               className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                 Nueva cabecera (ADMIN)
               </p>
               <select
@@ -337,7 +378,7 @@ export function ConfigManagerPage() {
                 onChange={(e) =>
                   setNewHeaderTipoId(e.target.value ? Number(e.target.value) : '')
                 }
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
               >
                 <option value="">Seleccionar tipo...</option>
                 {configTypes.map((t) => (
@@ -352,14 +393,14 @@ export function ConfigManagerPage() {
                 value={newHeaderName}
                 onChange={(e) => setNewHeaderName(e.target.value)}
                 placeholder="Nombre (ej. Sectores)"
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
               />
               <input
                 type="text"
                 value={newHeaderCode}
                 onChange={(e) => setNewHeaderCode(e.target.value)}
                 placeholder="Código opcional (UPPER_SNAKE)"
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-sm focus:border-emerald-500 focus:outline-none"
               />
               <div className="flex flex-wrap justify-end gap-1.5">
                 <button
@@ -398,7 +439,7 @@ export function ConfigManagerPage() {
                     setNewHeaderTipoId(firstCat.id);
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
                 Nueva
@@ -411,7 +452,7 @@ export function ConfigManagerPage() {
               onSubmit={handleCreateHeader}
               className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3"
             >
-              <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                 Nueva cabecera (ADMIN)
               </p>
               <select
@@ -420,7 +461,7 @@ export function ConfigManagerPage() {
                 onChange={(e) =>
                   setNewHeaderTipoId(e.target.value ? Number(e.target.value) : '')
                 }
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
               >
                 <option value="">Seleccionar tipo...</option>
                 {configTypes.map((t) => (
@@ -435,14 +476,14 @@ export function ConfigManagerPage() {
                 value={newHeaderName}
                 onChange={(e) => setNewHeaderName(e.target.value)}
                 placeholder="Nombre (ej. Sectores)"
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
               />
               <input
                 type="text"
                 value={newHeaderCode}
                 onChange={(e) => setNewHeaderCode(e.target.value)}
                 placeholder="Código opcional (UPPER_SNAKE)"
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-sm focus:border-emerald-500 focus:outline-none"
               />
               <div className="flex justify-end gap-1.5">
                 <button
@@ -466,7 +507,7 @@ export function ConfigManagerPage() {
           <div className="space-y-4">
             {groupedHeaders.map((group) => (
               <div key={group.typeCode} className="space-y-1">
-                <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
                   {group.typeLabel}
                 </p>
                 {group.items.map((h) => (
@@ -482,7 +523,7 @@ export function ConfigManagerPage() {
                   >
                     <span className="truncate">{h.nombre}</span>
                     {!h.esCatalogo && (
-                      <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                      <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
                         Admin
                       </span>
                     )}
@@ -499,7 +540,7 @@ export function ConfigManagerPage() {
                     }`}
                   >
                     <span className="truncate">Empleados</span>
-                    <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
                       Admin
                     </span>
                   </button>
@@ -509,7 +550,7 @@ export function ConfigManagerPage() {
           </div>
 
           <div className="border-t border-slate-100 pt-3">
-            <p className="mb-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="mb-1.5 px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
               Accesos directos
             </p>
             <Link
@@ -522,7 +563,7 @@ export function ConfigManagerPage() {
               </span>
               <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
             </Link>
-            <p className="mt-1 px-2 text-[11px] text-slate-500">
+            <p className="mt-1 px-2 text-xs text-slate-500">
               Se administran en Contactos sin duplicar el CRUD.
             </p>
           </div>
@@ -610,7 +651,7 @@ export function ConfigManagerPage() {
                   <h2 className="text-base font-bold text-slate-900">
                     {selectedHeaderObj?.nombre ?? selectedHeader}
                   </h2>
-                  <p className="font-mono text-[11px] text-slate-400">
+                  <p className="font-mono text-xs text-slate-400">
                     {selectedHeader}
                     {selectedHeaderObj?.tipoNombre ? ` · ${selectedHeaderObj.tipoNombre}` : ''}
                   </p>
@@ -639,7 +680,7 @@ export function ConfigManagerPage() {
               >
                 <div className="flex flex-wrap items-end gap-2.5">
                   <div className="w-full min-w-[180px] sm:w-auto sm:flex-1">
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
                       Nombre *
                     </label>
                     <input
@@ -654,7 +695,7 @@ export function ConfigManagerPage() {
 
                   {!isTypedHeader && (
                     <div className="w-full min-w-[180px] sm:w-auto sm:flex-1">
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">
                         Descripción (opcional)
                       </label>
                       <input
@@ -686,16 +727,46 @@ export function ConfigManagerPage() {
                 )}
               </form>
 
+              {/* Buscador de ítems del catálogo */}
+              {catalogueItems.length > 0 && (
+                <div className="relative max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={itemSearch}
+                    onChange={(e) => setItemSearch(e.target.value)}
+                    placeholder="Buscar ítem por nombre, código o descripción..."
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                  {isWaitingItemSearch && (
+                    <Loader2 className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400" />
+                  )}
+                </div>
+              )}
+
               {isLoading ? (
-                <p className="text-sm text-slate-500">Cargando catálogo...</p>
-              ) : (catalogue?.items ?? []).length === 0 ? (
+                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 p-4" aria-label="Cargando catálogo">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex animate-pulse items-center justify-between gap-4 py-2.5">
+                      <div className="h-4 w-40 rounded bg-slate-200" />
+                      <div className="h-4 w-28 rounded bg-slate-100" />
+                      <div className="h-4 w-32 rounded bg-slate-100" />
+                      <div className="h-6 w-24 rounded-md bg-slate-100" />
+                    </div>
+                  ))}
+                </div>
+              ) : catalogueItems.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
                   Todavía no hay ítems cargados en este catálogo.
                 </p>
+              ) : filteredCatalogueItems.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                  Sin coincidencias para "{itemSearch.trim()}".
+                </p>
               ) : (
-                <div className="w-full overflow-x-auto">
+                <div className="w-full overflow-x-auto rounded-lg border border-slate-200">
                   <table className="min-w-[560px] w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                       <tr>
                         <th className="px-2.5 py-2">Nombre</th>
                         <th className="whitespace-nowrap px-2.5 py-2">Código</th>
@@ -706,7 +777,7 @@ export function ConfigManagerPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(catalogue?.items ?? []).map((item) => {
+                      {visibleCatalogueItems.map((item) => {
                         const isEditingRow = editingItemId === item.id;
                         const isProtected = isProtectedConfigItem(selectedHeader, item.codigo);
                         const isGlobal = item.companyId == null;
@@ -738,7 +809,7 @@ export function ConfigManagerPage() {
                                   {isProtected && (
                                     <span
                                       title="Ítem crítico protegido: no se puede cambiar código ni desactivar"
-                                      className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                                      className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-800"
                                     >
                                       <Lock className="h-2.5 w-2.5" />
                                       Protegido
@@ -750,7 +821,7 @@ export function ConfigManagerPage() {
                             <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs text-slate-500">
                               {item.codigo}
                             </td>
-                            <td className="px-2.5 py-2.5 text-xs text-slate-600">
+                            <td className="px-2.5 py-2.5 text-sm text-slate-600">
                               {isEditingRow ? (
                                 isTypedHeader ? (
                                   <ConfigAttributeInputs
@@ -765,7 +836,7 @@ export function ConfigManagerPage() {
                                     value={editItemDescription}
                                     onChange={(e) => setEditItemDescription(e.target.value)}
                                     placeholder="Descripción opcional"
-                                    className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+                                    className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-emerald-500 focus:outline-none"
                                   />
                                 )
                               ) : (
@@ -860,6 +931,14 @@ export function ConfigManagerPage() {
                       })}
                     </tbody>
                   </table>
+                  <LazyLoadFooter
+                    visibleCount={visibleCatalogueCount}
+                    totalCount={totalCatalogueCount}
+                    hasMore={hasMoreCatalogueItems}
+                    sentinelRef={catalogueSentinelRef}
+                    onLoadMore={loadMoreCatalogueItems}
+                    itemLabel="ítems"
+                  />
                 </div>
               )}
             </>

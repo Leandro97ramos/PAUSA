@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import type { SupplierItem } from '../../contacts/types/contacts.types';
 import { ProductThumbnail } from '../../pos/components/ProductThumbnail';
@@ -62,8 +64,11 @@ export function StockRestockModal({
 
   // Buscador rápido tipo POS
   const [searchInput, setSearchInput] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debouncedInput = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
+  const debouncedQuery =
+    debouncedInput.trim().length >= MIN_QUERY_LENGTH ? debouncedInput.trim() : '';
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dropdownListEl, setDropdownListEl] = useState<HTMLUListElement | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isSearchingExact, setIsSearchingExact] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -80,19 +85,6 @@ export function StockRestockModal({
       searchInputRef.current?.focus();
     }, 50);
   }, []);
-
-  // Debounce de búsqueda predictiva
-  useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed.length < MIN_QUERY_LENGTH) {
-      setDebouncedQuery('');
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(trimmed);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
 
   // Cerrar dropdown al hacer clic fuera
   useEffect(() => {
@@ -118,12 +110,27 @@ export function StockRestockModal({
         q: debouncedQuery,
         includeHidden: false,
         page: 0,
-        size: 20,
+        size: 50,
       }),
     enabled: shouldQuery,
   });
 
   const suggestions = useMemo(() => searchData?.items ?? [], [searchData]);
+  const isWaitingSearch =
+    dropdownOpen &&
+    searchInput.trim().length >= MIN_QUERY_LENGTH &&
+    (searchInput.trim() !== debouncedQuery || isFetchingSuggestions);
+
+  const {
+    visibleItems: visibleSuggestions,
+    hasMore: hasMoreSuggestions,
+    sentinelRef: suggestionsSentinelRef,
+  } = useLazyLoadList(suggestions, {
+    batchSize: 25,
+    resetKey: debouncedQuery,
+    root: dropdownListEl,
+    rootMargin: '80px',
+  });
 
   useEffect(() => {
     setHighlightedIndex(-1);
@@ -158,7 +165,6 @@ export function StockRestockModal({
         ];
       });
       setSearchInput('');
-      setDebouncedQuery('');
       setDropdownOpen(false);
       setHighlightedIndex(-1);
       refocusSearch();
@@ -170,8 +176,8 @@ export function StockRestockModal({
     e.preventDefault();
     setSearchError(null);
 
-    if (dropdownOpen && highlightedIndex >= 0 && suggestions[highlightedIndex]) {
-      addOrIncrementProduct(suggestions[highlightedIndex]);
+    if (dropdownOpen && highlightedIndex >= 0 && visibleSuggestions[highlightedIndex]) {
+      addOrIncrementProduct(visibleSuggestions[highlightedIndex]);
       return;
     }
 
@@ -202,7 +208,6 @@ export function StockRestockModal({
       } else if (res.items.length === 1) {
         addOrIncrementProduct(res.items[0]);
       } else if (res.items.length > 1) {
-        setDebouncedQuery(code);
         setDropdownOpen(true);
         setHighlightedIndex(0);
       } else {
@@ -225,16 +230,16 @@ export function StockRestockModal({
       return;
     }
     if (e.key === 'ArrowDown') {
-      if (suggestions.length === 0) return;
+      if (visibleSuggestions.length === 0) return;
       e.preventDefault();
       if (!dropdownOpen) setDropdownOpen(true);
-      setHighlightedIndex((prev) => (prev + 1 < suggestions.length ? prev + 1 : 0));
+      setHighlightedIndex((prev) => (prev + 1 < visibleSuggestions.length ? prev + 1 : 0));
       return;
     }
     if (e.key === 'ArrowUp') {
-      if (!dropdownOpen || suggestions.length === 0) return;
+      if (!dropdownOpen || visibleSuggestions.length === 0) return;
       e.preventDefault();
-      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : visibleSuggestions.length - 1));
     }
   };
 
@@ -417,7 +422,7 @@ export function StockRestockModal({
                   autoComplete="off"
                   className="w-full rounded-lg border border-slate-300 py-2 pl-10 pr-9 text-sm font-medium focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
-                {(isFetchingSuggestions || isSearchingExact) && (
+                {(isWaitingSearch || isSearchingExact) && (
                   <Loader2 className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 animate-spin text-slate-400" />
                 )}
               </div>
@@ -436,18 +441,37 @@ export function StockRestockModal({
 
             {showDropdown && (
               <div className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                {isFetchingSuggestions && suggestions.length === 0 ? (
-                  <div className="flex items-center gap-2 px-4 py-3 text-xs text-slate-500">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-                    Buscando productos...
-                  </div>
+                {isWaitingSearch && suggestions.length === 0 ? (
+                  <ul className="divide-y divide-slate-100 py-1" aria-label="Buscando productos">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <li
+                        key={i}
+                        className="flex animate-pulse items-center justify-between gap-3 px-4 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="h-9 w-9 shrink-0 rounded-lg bg-slate-200" />
+                          <div className="space-y-1.5">
+                            <div className="h-3.5 w-44 rounded bg-slate-200" />
+                            <div className="h-3 w-28 rounded bg-slate-100" />
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="h-5 w-16 rounded-full bg-slate-100" />
+                          <div className="h-4 w-20 rounded bg-slate-200" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 ) : suggestions.length === 0 ? (
                   <div className="px-4 py-3 text-xs text-slate-500">
                     Sin coincidencias para "{searchInput.trim()}".
                   </div>
                 ) : (
-                  <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
-                    {suggestions.map((item, idx) => (
+                  <ul
+                    ref={setDropdownListEl}
+                    className="max-h-64 divide-y divide-slate-100 overflow-y-auto"
+                  >
+                    {visibleSuggestions.map((item, idx) => (
                       <li
                         key={item.id}
                         onMouseEnter={() => setHighlightedIndex(idx)}
@@ -470,7 +494,7 @@ export function StockRestockModal({
                             <p className="truncate text-sm font-semibold text-slate-900">
                               {item.nombre}
                             </p>
-                            <p className="font-mono text-[11px] text-slate-500">
+                            <p className="font-mono text-xs text-slate-500">
                               {item.codigo_barras}
                             </p>
                           </div>
@@ -485,6 +509,15 @@ export function StockRestockModal({
                         </div>
                       </li>
                     ))}
+                    {hasMoreSuggestions && (
+                      <li
+                        ref={suggestionsSentinelRef}
+                        className="flex items-center justify-center gap-1.5 px-4 py-2 text-xs text-slate-500"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                        Cargando más... ({visibleSuggestions.length} de {suggestions.length})
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -543,7 +576,7 @@ export function StockRestockModal({
                                 <p className="max-w-[220px] truncate font-semibold text-slate-900">
                                   {row.product.nombre}
                                 </p>
-                                <p className="font-mono text-[11px] text-slate-500">
+                                <p className="font-mono text-xs text-slate-500">
                                   {row.product.codigo_barras}
                                 </p>
                               </div>
@@ -612,13 +645,13 @@ export function StockRestockModal({
                                   }`}
                                 />
                                 {costChanged && (
-                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
                                     Costo actualizado
                                   </span>
                                 )}
                               </div>
                               {costChanged && (
-                                <p className="text-[11px] text-slate-600">
+                                <p className="text-xs text-slate-600">
                                   {previewLista1 !== null ? (
                                     <>
                                       Nueva Lista 1:{' '}
@@ -636,7 +669,7 @@ export function StockRestockModal({
                             </div>
                           </td>
 
-                          <td className="whitespace-nowrap p-3 text-right font-bold text-slate-900">
+                          <td className="whitespace-nowrap p-3 text-right text-base font-bold tabular-nums text-slate-900">
                             {formatCurrencyARS(lineSubtotal)}
                           </td>
 
@@ -670,16 +703,16 @@ export function StockRestockModal({
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
           <div className="flex flex-wrap items-center gap-6">
             <div>
-              <span className="block text-[11px] font-medium uppercase text-slate-500">
+              <span className="block text-xs font-medium uppercase text-slate-500">
                 Total unidades
               </span>
-              <span className="text-lg font-bold text-slate-900">{totals.totalUnits} u.</span>
+              <span className="text-xl font-bold tabular-nums text-slate-900">{totals.totalUnits} u.</span>
             </div>
             <div>
-              <span className="block text-[11px] font-medium uppercase text-slate-500">
+              <span className="block text-xs font-medium uppercase text-slate-500">
                 Costo total del ingreso
               </span>
-              <span className="text-lg font-bold text-emerald-700">
+              <span className="text-xl font-bold tabular-nums text-emerald-700">
                 {formatCurrencyARS(totals.totalCost)}
               </span>
             </div>

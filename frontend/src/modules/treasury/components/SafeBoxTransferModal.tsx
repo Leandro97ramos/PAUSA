@@ -141,7 +141,7 @@ export function SafeBoxTransferModal({ isOpen, onClose }: SafeBoxTransferModalPr
                 {formatCurrencyARS(efectivoTeorico)}
               </strong>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               El retiro descuenta de inmediato del cajón y se encola como{' '}
               <code>PENDIENTE_SYNC</code> para sincronizar con Google Sheets (RN-CAJ-05).
             </p>

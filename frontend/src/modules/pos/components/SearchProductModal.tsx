@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Layers, Plus, Search, X } from 'lucide-react';
+import { Loader2, Plus, Search, X } from 'lucide-react';
 import { DynamicSelect } from '../../../shared/components/DynamicSelect';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { resolvePriceForList, usePosProductSearch, useShowPosCostColumn } from '../hooks/usePos';
@@ -25,16 +25,23 @@ export function SearchProductModal({
 }: SearchProductModalProps) {
   const showCostColumn = useShowPosCostColumn();
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [marcaId, setMarcaId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [variantPrefix, setVariantPrefix] = useState<string | null>(null);
 
-  const effectiveQuery = variantPrefix ?? query;
-  const { data, isLoading } = usePosProductSearch(
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const isDebouncing = query !== debouncedQuery;
+  const { data, isLoading, isFetching } = usePosProductSearch(
     {
-      q: effectiveQuery,
+      q: debouncedQuery,
       categoriaId,
       marcaId,
       page,
@@ -44,14 +51,15 @@ export function SearchProductModal({
   );
 
   const items = data?.items ?? [];
+  const showSkeleton = isLoading || isDebouncing || (isFetching && items.length === 0);
+  const colCount = showCostColumn ? 6 : 5;
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [effectiveQuery, categoriaId, marcaId, page]);
+  }, [debouncedQuery, categoriaId, marcaId, page]);
 
   useEffect(() => {
     if (!isOpen) {
-      setVariantPrefix(null);
       return;
     }
     const handleKey = (e: KeyboardEvent) => {
@@ -80,7 +88,7 @@ export function SearchProductModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-2 sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+      <div className="flex h-[82dvh] max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-slate-900">
@@ -110,13 +118,18 @@ export function SearchProductModal({
               autoFocus
               value={query}
               onChange={(e) => {
-                setVariantPrefix(null);
                 setQuery(e.target.value);
                 setPage(0);
               }}
               placeholder="Ej: Alfajor, Lays, 779..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm focus:border-emerald-500 focus:outline-none"
             />
+            {(isFetching || isDebouncing) && (
+              <Loader2
+                aria-label="Cargando productos"
+                className="pointer-events-none absolute right-3 top-6 h-4 w-4 animate-spin text-emerald-600"
+              />
+            )}
           </div>
 
           <DynamicSelect
@@ -144,97 +157,93 @@ export function SearchProductModal({
           />
         </div>
 
-        {variantPrefix && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 bg-indigo-50 px-4 py-2 text-xs text-indigo-900 sm:px-6">
-            <span className="flex items-center gap-1.5 font-semibold">
-              <Layers className="h-3.5 w-3.5" />
-              Árbol de Variantes activo para: "{variantPrefix}"
-            </span>
-            <button
-              type="button"
-              onClick={() => setVariantPrefix(null)}
-              className="font-bold underline"
-            >
-              Ver todos
-            </button>
-          </div>
-        )}
-
-        <div className="min-h-0 flex-1 overflow-auto">
-          {isLoading ? (
-            <div className="p-8 text-center text-sm text-slate-500">Buscando artículos...</div>
-          ) : (
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
-                <tr>
-                  <th className="px-4 py-2.5">EAN</th>
-                  <th className="px-4 py-2.5">Artículo</th>
-                  <th className="px-4 py-2.5 text-right">Stock</th>
-                  {showCostColumn && <th className="px-4 py-2.5 text-right">P. Costo</th>}
-                  <th className="px-4 py-2.5 text-right">Precio L{activeList}</th>
-                  <th className="px-4 py-2.5 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((item, idx) => {
-                  const baseWord = item.nombre.split(' ')[0];
-                  return (
-                    <tr
-                      key={item.id}
-                      onClick={() => setSelectedIndex(idx)}
-                      className={`cursor-pointer ${
-                        idx === selectedIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
-                        {item.codigo_barras}
+        <div className="relative min-h-0 flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600 shadow-sm">
+              <tr>
+                <th className="px-4 py-2.5">EAN</th>
+                <th className="px-4 py-2.5">Artículo</th>
+                <th className="px-4 py-2.5 text-right">Stock</th>
+                {showCostColumn && <th className="px-4 py-2.5 text-right">P. Costo</th>}
+                <th className="px-4 py-2.5 text-right">Precio L{activeList}</th>
+                <th className="px-4 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {showSkeleton ? (
+                Array.from({ length: 8 }).map((_, idx) => (
+                  <tr key={`skeleton-${idx}`} className="animate-pulse">
+                    <td className="px-4 py-3">
+                      <div className="h-3.5 w-24 rounded bg-slate-200" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-9 w-9 shrink-0 rounded-lg bg-slate-200" />
+                        <div className="h-4 w-48 max-w-full rounded bg-slate-200" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto h-5 w-10 rounded-full bg-slate-200" />
+                    </td>
+                    {showCostColumn && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="ml-auto h-3.5 w-16 rounded bg-slate-200" />
                       </td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-900">
-                        <div className="flex items-center gap-2.5">
-                          <ProductThumbnail
-                            src={item.imagen_url}
-                            alt={item.nombre}
-                            className="h-9 w-9"
-                            iconClassName="h-4 w-4"
-                          />
-                          <span>{item.nombre}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            item.stock_critico
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          {item.stock_actual}
-                        </span>
-                      </td>
-                      {showCostColumn && (
-                        <td className="px-4 py-2.5 text-right text-xs text-slate-500">
-                          {formatCurrencyARS(item.precio_costo)}
+                    )}
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto h-4 w-20 rounded bg-slate-200" />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="ml-auto flex justify-end">
+                        <div className="h-7 w-20 rounded bg-emerald-100" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <>
+                  {items.map((item, idx) => (
+                      <tr
+                        key={item.id}
+                        onClick={() => setSelectedIndex(idx)}
+                        className={`cursor-pointer ${
+                          idx === selectedIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
+                          {item.codigo_barras}
                         </td>
-                      )}
-                      <td className="px-4 py-2.5 text-right font-bold text-emerald-800">
-                        {formatCurrencyARS(resolvePriceForList(item, activeList))}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          {baseWord.length >= 3 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setVariantPrefix(baseWord);
-                                setPage(0);
-                              }}
-                              title="Filtrar variantes similares"
-                              className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-100"
-                            >
-                              Variantes
-                            </button>
-                          )}
+                        <td className="px-4 py-2.5 font-semibold text-slate-900">
+                          <div className="flex items-center gap-2.5">
+                            <ProductThumbnail
+                              src={item.imagen_url}
+                              alt={item.nombre}
+                              className="h-9 w-9"
+                              iconClassName="h-4 w-4"
+                            />
+                            <span>{item.nombre}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              item.stock_critico
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {item.stock_actual}
+                          </span>
+                        </td>
+                        {showCostColumn && (
+                          <td className="px-4 py-2.5 text-right text-xs text-slate-500">
+                            {formatCurrencyARS(item.precio_costo)}
+                          </td>
+                        )}
+                        <td className="px-4 py-2.5 text-right font-bold text-emerald-800">
+                          {formatCurrencyARS(resolvePriceForList(item, activeList))}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -247,24 +256,23 @@ export function SearchProductModal({
                             <Plus className="h-3.5 w-3.5" />
                             Agregar
                           </button>
-                        </div>
+                        </td>
+                      </tr>
+                  ))}
+                  {items.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={colCount}
+                        className="px-4 py-16 text-center text-slate-500"
+                      >
+                        Sin resultados para la búsqueda actual.
                       </td>
                     </tr>
-                  );
-                })}
-                {items.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={showCostColumn ? 6 : 5}
-                      className="px-4 py-8 text-center text-slate-500"
-                    >
-                      Sin resultados para la búsqueda actual.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          )}
+                  )}
+                </>
+              )}
+            </tbody>
+          </table>
         </div>
 
         {/* Paginación de a 10 ítems */}

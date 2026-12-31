@@ -7,15 +7,16 @@ export type UiDensity = UiDensityMode;
 export const UI_DENSITY_STORAGE_KEY = 'pausa_ui_density';
 const UI_SCALE_CHANGE_EVENT = 'pausa:ui-scale-change';
 
-export const UI_SCALE_MIN_PX = 12;
-export const UI_SCALE_MAX_PX = 18;
+export const UI_SCALE_MIN_PX = 13;
+export const UI_SCALE_MAX_PX = 20;
 export const UI_SCALE_STEP_PX = 0.5;
 export const UI_SCALE_BASE_PX = 16;
+const UI_SCALE_SCHEMA_VERSION = 2;
 
 export const DEFAULT_PRESET_SIZES: Record<UiDensityPreset, number> = {
-  compact: 13.5,
-  normal: 15,
-  comfortable: 16,
+  compact: 14,
+  normal: 16,
+  comfortable: 18,
 };
 
 export interface UiDensityOption {
@@ -28,6 +29,7 @@ export interface UiDensityOption {
 }
 
 export interface UiScaleSettings {
+  version?: number;
   mode: UiDensityMode;
   customSizePx: number;
   presetSizes: Record<UiDensityPreset, number>;
@@ -41,7 +43,7 @@ const PRESET_META: Array<{
 }> = [
   {
     value: 'compact',
-    label: 'Compacta',
+    label: 'Compacto',
     shortLabel: 'S',
     description: 'Ideal para notebooks 1366×768',
   },
@@ -49,13 +51,13 @@ const PRESET_META: Array<{
     value: 'normal',
     label: 'Normal',
     shortLabel: 'M',
-    description: 'Densidad estándar',
+    description: 'Tamaño estándar legible',
   },
   {
     value: 'comfortable',
-    label: 'Amplia',
+    label: 'Grande',
     shortLabel: 'L',
-    description: 'Ideal para pantallas grandes',
+    description: 'Lectura amplia en mostrador',
   },
 ];
 
@@ -80,6 +82,7 @@ export function resolveActiveFontSizePx(settings: UiScaleSettings): number {
 
 function getDefaultSettings(): UiScaleSettings {
   return {
+    version: UI_SCALE_SCHEMA_VERSION,
     mode: 'normal',
     customSizePx: DEFAULT_PRESET_SIZES.normal,
     presetSizes: { ...DEFAULT_PRESET_SIZES },
@@ -96,6 +99,7 @@ export function readStoredUiScaleSettings(): UiScaleSettings {
     if (VALID_PRESETS.has(raw as UiDensityPreset)) {
       const mode = raw as UiDensityPreset;
       return {
+        version: UI_SCALE_SCHEMA_VERSION,
         mode,
         customSizePx: DEFAULT_PRESET_SIZES[mode],
         presetSizes: { ...DEFAULT_PRESET_SIZES },
@@ -104,22 +108,33 @@ export function readStoredUiScaleSettings(): UiScaleSettings {
 
     const parsed = JSON.parse(raw) as Partial<UiScaleSettings>;
     const rawPresets: Partial<Record<UiDensityPreset, number>> = parsed.presetSizes ?? {};
-    const presetSizes: Record<UiDensityPreset, number> = {
-      compact: clampScalePx(Number(rawPresets.compact ?? DEFAULT_PRESET_SIZES.compact)),
-      normal: clampScalePx(Number(rawPresets.normal ?? DEFAULT_PRESET_SIZES.normal)),
-      comfortable: clampScalePx(Number(rawPresets.comfortable ?? DEFAULT_PRESET_SIZES.comfortable)),
-    };
+    const isLegacyDefaultPresets =
+      parsed.version !== UI_SCALE_SCHEMA_VERSION &&
+      Number(rawPresets.compact) === 13.5 &&
+      Number(rawPresets.normal) === 15 &&
+      Number(rawPresets.comfortable) === 16;
+
+    const presetSizes: Record<UiDensityPreset, number> = isLegacyDefaultPresets
+      ? { ...DEFAULT_PRESET_SIZES }
+      : {
+          compact: clampScalePx(Number(rawPresets.compact ?? DEFAULT_PRESET_SIZES.compact)),
+          normal: clampScalePx(Number(rawPresets.normal ?? DEFAULT_PRESET_SIZES.normal)),
+          comfortable: clampScalePx(Number(rawPresets.comfortable ?? DEFAULT_PRESET_SIZES.comfortable)),
+        };
 
     const mode: UiDensityMode =
       parsed.mode === 'custom' || (parsed.mode && VALID_PRESETS.has(parsed.mode))
         ? parsed.mode
         : 'normal';
 
-    const customSizePx = clampScalePx(
-      Number(parsed.customSizePx ?? (mode === 'custom' ? DEFAULT_PRESET_SIZES.normal : presetSizes[mode]))
-    );
+    const customSizePx =
+      isLegacyDefaultPresets && mode !== 'custom'
+        ? presetSizes[mode]
+        : clampScalePx(
+            Number(parsed.customSizePx ?? (mode === 'custom' ? DEFAULT_PRESET_SIZES.normal : presetSizes[mode]))
+          );
 
-    return { mode, customSizePx, presetSizes };
+    return { version: UI_SCALE_SCHEMA_VERSION, mode, customSizePx, presetSizes };
   } catch {
     return defaults;
   }
@@ -180,7 +195,7 @@ export function useUiDensity() {
 
   const updateSettings = useCallback((updater: (prev: UiScaleSettings) => UiScaleSettings) => {
     setSettings((prev) => {
-      const next = updater(prev);
+      const next = { ...updater(prev), version: UI_SCALE_SCHEMA_VERSION };
       persistAndBroadcast(next);
       return next;
     });
@@ -228,6 +243,7 @@ export function useUiDensity() {
       updateSettings((prev) => {
         const activePx = resolveActiveFontSizePx(prev);
         return {
+          version: UI_SCALE_SCHEMA_VERSION,
           mode: preset,
           customSizePx: activePx,
           presetSizes: {

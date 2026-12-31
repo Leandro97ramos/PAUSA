@@ -297,7 +297,7 @@ export function InventoryFilterBar({
               <div>
                 <label
                   htmlFor="filter-categoria"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                   Categoría
                 </label>
@@ -310,7 +310,7 @@ export function InventoryFilterBar({
                       e.target.value ? Number(e.target.value) : null
                     )
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="">Todas</option>
                   {categories.map((cat) => (
@@ -324,7 +324,7 @@ export function InventoryFilterBar({
               <div>
                 <label
                   htmlFor="filter-marca"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                   Marca
                 </label>
@@ -334,7 +334,7 @@ export function InventoryFilterBar({
                   onChange={(e) =>
                     updateFilter('marcaId', e.target.value ? Number(e.target.value) : null)
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="">Todas</option>
                   {brands.map((brand) => (
@@ -348,7 +348,7 @@ export function InventoryFilterBar({
               <div>
                 <label
                   htmlFor="filter-proveedor"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                   Proveedor
                 </label>
@@ -356,7 +356,7 @@ export function InventoryFilterBar({
                   id="filter-proveedor"
                   value={String(advancedFilters.proveedorFilter)}
                   onChange={(e) => handleProveedorChange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="ALL">Todos</option>
                   <option value="SIN_PROVEEDOR">Sin proveedor</option>
@@ -371,7 +371,7 @@ export function InventoryFilterBar({
               <div>
                 <label
                   htmlFor="filter-ubicacion"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                   Ubicación
                 </label>
@@ -379,7 +379,7 @@ export function InventoryFilterBar({
                   id="filter-ubicacion"
                   value={advancedFilters.ubicacion}
                   onChange={(e) => updateFilter('ubicacion', e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="">Todas</option>
                   {locations.map((loc) => (
@@ -393,7 +393,7 @@ export function InventoryFilterBar({
               <div>
                 <label
                   htmlFor="filter-sort"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
                   Ordenar por
                 </label>
@@ -403,7 +403,7 @@ export function InventoryFilterBar({
                   onChange={(e) =>
                     updateFilter('sortBy', e.target.value as InventorySortOption)
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -415,10 +415,10 @@ export function InventoryFilterBar({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Calidad de datos:
               </span>
-              <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-slate-700">
+              <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-slate-700">
                 <input
                   type="checkbox"
                   checked={advancedFilters.sinPrecio}
@@ -427,7 +427,7 @@ export function InventoryFilterBar({
                 />
                 Sin precio ($ 0 o sin costo)
               </label>
-              <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-slate-700">
+              <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-slate-700">
                 <input
                   type="checkbox"
                   checked={advancedFilters.sinImagen}
@@ -436,7 +436,7 @@ export function InventoryFilterBar({
                 />
                 Sin imagen (url vacía)
               </label>
-              <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-slate-700">
+              <label className="flex cursor-pointer select-none items-center gap-1.5 text-sm text-slate-700">
                 <input
                   type="checkbox"
                   checked={advancedFilters.sinStockMinimo}
@@ -456,7 +456,7 @@ export function InventoryFilterBar({
           {activeChips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
             >
               {chip.label}
               <button
@@ -474,7 +474,7 @@ export function InventoryFilterBar({
           Mostrando <span className="font-semibold text-slate-800">{counts.shown}</span> de{' '}
           <span className="font-semibold text-slate-800">{counts.total}</span> productos
           {counts.loaded < counts.total && (
-            <span className="ml-1 text-[11px] text-amber-700">
+            <span className="ml-1 text-xs text-amber-700">
               (primeros {counts.loaded} cargados)
             </span>
           )}

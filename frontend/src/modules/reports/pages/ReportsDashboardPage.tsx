@@ -121,7 +121,7 @@ export function ReportsDashboardPage() {
             <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
               Alt+R
             </span>
-            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
               ADMIN · O(1) Costo Histórico
             </span>
           </div>
@@ -135,28 +135,28 @@ export function ReportsDashboardPage() {
           <button
             type="button"
             onClick={() => applyPreset(0)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             Hoy
           </button>
           <button
             type="button"
             onClick={() => applyPreset(6)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             7 días
           </button>
           <button
             type="button"
             onClick={applyCurrentMonth}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             Este Mes
           </button>
           <button
             type="button"
             onClick={() => applyPreset(29)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             30 días
           </button>
@@ -166,33 +166,33 @@ export function ReportsDashboardPage() {
       {/* Barra de Filtros Globales */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Fecha Desde</label>
+          <label className="mb-1 block text-sm font-semibold text-slate-600">Fecha Desde</label>
           <input
             type="date"
             value={desde}
             onChange={(e) => setDesde(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium focus:border-emerald-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">Fecha Hasta</label>
+          <label className="mb-1 block text-sm font-semibold text-slate-600">Fecha Hasta</label>
           <input
             type="date"
             value={hasta}
             onChange={(e) => setHasta(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium focus:border-emerald-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">
+          <label className="mb-1 block text-sm font-semibold text-slate-600">
             Operador / Vendedor
           </label>
           <select
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium focus:border-emerald-500 focus:outline-none"
           >
             <option value="">Todos los operadores</option>
             {(operatorsQuery.data ?? []).map((op) => (
@@ -204,7 +204,7 @@ export function ReportsDashboardPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600">
+          <label className="mb-1 block text-sm font-semibold text-slate-600">
             ID Turno (Opcional)
           </label>
           <input
@@ -213,7 +213,7 @@ export function ReportsDashboardPage() {
             value={turnoIdInput}
             onChange={(e) => setTurnoIdInput(e.target.value)}
             placeholder="Todos los turnos"
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium focus:border-emerald-500 focus:outline-none"
           />
         </div>
       </div>
@@ -302,8 +302,8 @@ export function ReportsDashboardPage() {
           <TopProductsChart data={topProducts} />
 
           <div className="w-full overflow-x-auto">
-            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-xs">
-              <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
+            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-3 py-2">Producto</th>
                   <th className="whitespace-nowrap px-3 py-2 text-right">Unid.</th>
@@ -316,17 +316,17 @@ export function ReportsDashboardPage() {
                   <tr key={p.producto_id} className="hover:bg-slate-50">
                     <td className="min-w-[140px] px-3 py-2">
                       <p className="font-bold text-slate-900">{p.nombre}</p>
-                      <span className="text-[11px] text-slate-500">{p.categoria_nombre}</span>
+                      <span className="text-xs text-slate-500">{p.categoria_nombre}</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold tabular-nums text-slate-700">
                       {Number(p.unidades_vendidas)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-800">
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-base font-semibold tabular-nums text-slate-800">
                       {formatCurrencyARS(p.ingresos_netos)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-extrabold tabular-nums text-emerald-700">
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-base font-extrabold tabular-nums text-emerald-700">
                       {formatCurrencyARS(p.ganancia_bruta)}{' '}
-                      <span className="text-[10px] font-normal text-slate-500">
+                      <span className="text-xs font-normal text-slate-500">
                         ({p.margen_porcentaje}%)
                       </span>
                     </td>
@@ -358,15 +358,15 @@ export function ReportsDashboardPage() {
             <button
               type="button"
               onClick={() => navigate('/inventory')}
-              className="shrink-0 self-start whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:self-auto"
+              className="shrink-0 self-start whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:self-auto"
             >
               Ir a Inventario
             </button>
           </div>
 
           <div className="w-full overflow-x-auto">
-            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-xs">
-              <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">
+            <table className="min-w-[460px] w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-3 py-2">EAN / Producto</th>
                   <th className="whitespace-nowrap px-3 py-2 text-right">Stock Actual</th>
@@ -379,13 +379,13 @@ export function ReportsDashboardPage() {
                   <tr key={item.producto_id} className="hover:bg-slate-50">
                     <td className="min-w-[140px] px-3 py-2">
                       <p className="font-bold text-slate-900">{item.nombre}</p>
-                      <span className="font-mono text-[11px] text-slate-500">
+                      <span className="font-mono text-xs text-slate-500">
                         {item.codigo_barras}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono font-bold tabular-nums ${
+                        className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                           item.stock_actual < 0
                             ? 'bg-rose-100 text-rose-800'
                             : item.stock_actual === 0
@@ -399,7 +399,7 @@ export function ReportsDashboardPage() {
                     <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-slate-600">
                       {Number(item.stock_minimo)} / {Number(item.stock_ideal)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-800">
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-base font-semibold tabular-nums text-slate-800">
                       {formatCurrencyARS(item.precio_costo)}
                     </td>
                   </tr>

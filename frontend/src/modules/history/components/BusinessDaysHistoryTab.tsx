@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Clock, FileSpreadsheet, X } from 'lucide-react';
+import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { JornadaSummaryCard } from '../../shifts/components/JornadaSummaryCard';
 import type { JornadaSummaryResponse } from '../../shifts/types/shifts.types';
@@ -47,6 +49,33 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
     !missingOpenScope
   );
 
+  const lazyResetKey = useMemo(
+    () =>
+      JSON.stringify([
+        scopeState.scope,
+        scopeState.desde,
+        scopeState.hasta,
+        scopeState.activeTurnoId,
+        scopeState.activeJornadaId,
+        estado,
+        empleadoId,
+        soloConDiferencia,
+      ]),
+    [scopeState, estado, empleadoId, soloConDiferencia]
+  );
+
+  const {
+    visibleItems: visibleBusinessDays,
+    visibleCount: visibleBusinessDaysCount,
+    totalCount: totalBusinessDaysCount,
+    hasMore: hasMoreBusinessDays,
+    sentinelRef: businessDaysSentinelRef,
+    loadMore: loadMoreBusinessDays,
+  } = useLazyLoadList(businessDays, {
+    batchSize: 25,
+    resetKey: lazyResetKey,
+  });
+
   if (missingOpenScope) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-10 text-center">
@@ -92,7 +121,7 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
           ))}
         </select>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
           <input
             type="checkbox"
             checked={soloConDiferencia}
@@ -109,8 +138,23 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
 
       {/* Lista jerárquica expandible */}
       {isLoading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Cargando jornadas y turnos...
+        <div className="space-y-3" aria-label="Cargando jornadas">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex animate-pulse items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+              <div className="space-y-2">
+                <div className="h-4 w-56 rounded bg-slate-200" />
+                <div className="h-3 w-40 rounded bg-slate-100" />
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="h-6 w-20 rounded bg-slate-200" />
+                <div className="h-6 w-20 rounded bg-slate-200" />
+                <div className="h-8 w-28 rounded-lg bg-slate-100" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : isError ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">
@@ -122,7 +166,7 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
         </div>
       ) : (
         <div className="space-y-3">
-          {businessDays.map((summary) => {
+          {visibleBusinessDays.map((summary) => {
             const isExpanded = expandedDayId === summary.jornada.id;
             return (
               <div
@@ -155,25 +199,25 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
                     </div>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs sm:gap-4">
+                  <div className="flex flex-wrap items-center gap-3 text-sm sm:gap-4">
                     <div className="text-left sm:text-right">
-                      <span className="block text-slate-500">Fondo Inicial</span>
-                      <span className="font-semibold tabular-nums text-slate-800">
+                      <span className="block text-xs text-slate-500">Fondo Inicial</span>
+                      <span className="text-base font-semibold tabular-nums text-slate-800">
                         {formatCurrencyARS(summary.jornada.fondo_inicial)}
                       </span>
                     </div>
                     <div className="text-left sm:text-right">
-                      <span className="block text-slate-500">Saldo Final</span>
-                      <span className="font-bold tabular-nums text-slate-900">
+                      <span className="block text-xs text-slate-500">Saldo Final</span>
+                      <span className="text-base font-bold tabular-nums text-slate-900">
                         {summary.jornada.saldo_final_consolidado != null
                           ? formatCurrencyARS(summary.jornada.saldo_final_consolidado)
                           : '—'}
                       </span>
                     </div>
                     <div className="text-left sm:text-right">
-                      <span className="block text-slate-500">Dif. Acumulada</span>
+                      <span className="block text-xs text-slate-500">Dif. Acumulada</span>
                       <span
-                        className={`font-bold tabular-nums ${
+                        className={`text-base font-bold tabular-nums ${
                           summary.diferencia_acumulada === 0
                             ? 'text-emerald-700'
                             : summary.diferencia_acumulada > 0
@@ -185,7 +229,7 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
                       </span>
                     </div>
                     <span
-                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-bold ${
+                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         summary.jornada.estado === 'ABIERTA'
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-slate-200 text-slate-700'
@@ -206,8 +250,8 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
 
                 {isExpanded && (
                   <div className="w-full overflow-x-auto border-t border-slate-200 bg-slate-50/50 p-3 sm:p-4">
-                    <table className="min-w-[720px] w-full divide-y divide-slate-200 rounded-lg bg-white text-xs">
-                      <thead className="bg-slate-100 text-left font-semibold uppercase text-slate-600">
+                    <table className="min-w-[720px] w-full divide-y divide-slate-200 rounded-lg bg-white text-sm">
+                      <thead className="bg-slate-100 text-left text-xs font-semibold uppercase text-slate-600">
                         <tr>
                           <th className="whitespace-nowrap px-3 py-2"># Turno</th>
                           <th className="whitespace-nowrap px-3 py-2">Tipo de Turno</th>
@@ -242,7 +286,7 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
                                 {t.saldo_inicial != null ? formatCurrencyARS(t.saldo_inicial) : '—'}
                               </div>
                               {t.saldo_heredado != null && (
-                                <div className="text-[10px] text-slate-500">
+                                <div className="text-xs text-slate-500">
                                   Heredado: {formatCurrencyARS(t.saldo_heredado)}
                                 </div>
                               )}
@@ -286,6 +330,17 @@ export function BusinessDaysHistoryTab({ scopeState, resetVersion }: BusinessDay
               </div>
             );
           })}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <LazyLoadFooter
+              visibleCount={visibleBusinessDaysCount}
+              totalCount={totalBusinessDaysCount}
+              hasMore={hasMoreBusinessDays}
+              sentinelRef={businessDaysSentinelRef}
+              onLoadMore={loadMoreBusinessDays}
+              itemLabel="jornadas"
+              className="border-t-0"
+            />
+          </div>
         </div>
       )}
 

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Loader2, Plus, X } from 'lucide-react';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { useCatalogue, useCreateConfigItem } from '../../../shared/hooks/useSettings';
 import type { ConfigItem } from '../types/config.types';
 
@@ -61,6 +63,8 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
 
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 200);
+  const [listboxEl, setListboxEl] = useState<HTMLDivElement | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -132,13 +136,26 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
   }, [isOpen]);
 
   const normalizedQuery = normalizeSearch(query);
+  const normalizedDebouncedQuery = normalizeSearch(debouncedQuery);
+  const isWaitingFilter = isOpen && normalizedQuery !== normalizedDebouncedQuery;
 
   const filteredItems = useMemo(() => {
-    if (!normalizedQuery) return activeItems;
+    if (!normalizedDebouncedQuery) return activeItems;
     return activeItems.filter((item) =>
-      normalizeSearch(item.nombre).includes(normalizedQuery)
+      normalizeSearch(item.nombre).includes(normalizedDebouncedQuery)
     );
-  }, [activeItems, normalizedQuery]);
+  }, [activeItems, normalizedDebouncedQuery]);
+
+  const {
+    visibleItems: visibleFilteredItems,
+    hasMore: hasMoreItems,
+    sentinelRef: itemsSentinelRef,
+  } = useLazyLoadList(filteredItems, {
+    batchSize: 25,
+    resetKey: `${headerCode}|${isOpen}|${normalizedDebouncedQuery}`,
+    root: listboxEl,
+    rootMargin: '80px',
+  });
 
   const hasExactMatch = useMemo(() => {
     if (!normalizedQuery) return true;
@@ -148,7 +165,7 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
   const showCreateOption =
     allowCreate && query.trim().length > 0 && !hasExactMatch && !disabled;
 
-  const totalOptionsCount = filteredItems.length + (showCreateOption ? 1 : 0);
+  const totalOptionsCount = visibleFilteredItems.length + (showCreateOption ? 1 : 0);
 
   const emitSelectItem = (item: ConfigItem) => {
     setCreateError(null);
@@ -214,9 +231,12 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
 
     if (e.key === 'Enter' && isOpen) {
       e.preventDefault();
-      if (highlightedIndex >= 0 && highlightedIndex < filteredItems.length) {
-        emitSelectItem(filteredItems[highlightedIndex]);
-      } else if (showCreateOption && (highlightedIndex === filteredItems.length || filteredItems.length === 0)) {
+      if (highlightedIndex >= 0 && highlightedIndex < visibleFilteredItems.length) {
+        emitSelectItem(visibleFilteredItems[highlightedIndex]);
+      } else if (
+        showCreateOption &&
+        (highlightedIndex === visibleFilteredItems.length || visibleFilteredItems.length === 0)
+      ) {
         void handleCreate();
       } else if (filteredItems.length === 1) {
         emitSelectItem(filteredItems[0]);
@@ -269,7 +289,7 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
         />
 
         <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
-          {createMutation.isPending ? (
+          {createMutation.isPending || isWaitingFilter ? (
             <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
           ) : (
             <>
@@ -313,15 +333,16 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
       </div>
 
       {selectedMeta?.isHistorical && !isOpen && (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-xs text-amber-700">
           Valor histórico / no activo en catálogo actual (se conserva al guardar).
         </p>
       )}
 
-      {displayError && <p className="text-[11px] text-rose-600">{displayError}</p>}
+      {displayError && <p className="text-xs text-rose-600">{displayError}</p>}
 
       {isOpen && (
         <div
+          ref={setListboxEl}
           role="listbox"
           className="absolute left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         >
@@ -329,13 +350,13 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
             <div className="flex items-center justify-between border-b border-slate-100 bg-amber-50/60 px-3 py-1.5 text-xs text-amber-900">
               <span className="truncate font-medium">
                 {selectedMeta.label}{' '}
-                <span className="text-[10px] font-normal text-amber-700">(valor actual)</span>
+                <span className="text-xs font-normal text-amber-700">(valor actual)</span>
               </span>
               <Check className="h-3.5 w-3.5 shrink-0 text-amber-700" />
             </div>
           )}
 
-          {filteredItems.map((item, idx) => {
+          {visibleFilteredItems.map((item, idx) => {
             const selected = isSelectedItem(item);
             const highlighted = idx === highlightedIndex;
             return (
@@ -363,6 +384,16 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
             );
           })}
 
+          {hasMoreItems && (
+            <div
+              ref={itemsSentinelRef}
+              className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs text-slate-500"
+            >
+              <Loader2 className="h-3 w-3 animate-spin text-emerald-600" />
+              Cargando más... ({visibleFilteredItems.length} de {filteredItems.length})
+            </div>
+          )}
+
           {filteredItems.length === 0 && !showCreateOption && (
             <div className="px-3 py-2 text-xs text-slate-500">Sin resultados</div>
           )}
@@ -371,15 +402,15 @@ export function CreatableConfigSelect(props: CreatableConfigSelectProps) {
             <button
               type="button"
               role="option"
-              aria-selected={highlightedIndex === filteredItems.length}
+              aria-selected={highlightedIndex === visibleFilteredItems.length}
               disabled={createMutation.isPending}
-              onMouseEnter={() => setHighlightedIndex(filteredItems.length)}
+              onMouseEnter={() => setHighlightedIndex(visibleFilteredItems.length)}
               onMouseDown={(e) => {
                 e.preventDefault();
                 void handleCreate();
               }}
               className={`flex w-full items-center gap-1.5 border-t border-slate-100 px-3 py-2 text-left text-xs font-semibold text-emerald-700 transition-colors ${
-                highlightedIndex === filteredItems.length
+                highlightedIndex === visibleFilteredItems.length
                   ? 'bg-emerald-50'
                   : 'hover:bg-emerald-50'
               }`}

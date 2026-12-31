@@ -206,7 +206,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
                 <label className="mb-1 block text-xs font-bold text-amber-950">
                   Cliente para acreditar en Cuenta Corriente *
                 </label>
-                <p className="mb-2 text-[11px] text-amber-800">
+                <p className="mb-2 text-xs text-amber-800">
                   {sale.cliente_id != null
                     ? `Cliente original de la venta: ${sale.cliente_nombre ?? `Cliente #${sale.cliente_id}`}. Podés mantenerlo o elegir otro cliente activo.`
                     : 'La venta original no tenía cliente asignado. Seleccioná obligatoriamente un cliente para acreditar el saldo.'}

@@ -21,11 +21,11 @@ export function StockAlerts({ status, stockActual, stockIdeal }: StockAlertsProp
 
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}>
+      <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
         {label}
       </span>
       {status !== 'NORMAL' && toRestock > 0 && (
-        <span className="text-[10px] text-slate-500">Reponer: +{toRestock}</span>
+        <span className="text-xs text-slate-500">Reponer: +{toRestock}</span>
       )}
     </div>
   );

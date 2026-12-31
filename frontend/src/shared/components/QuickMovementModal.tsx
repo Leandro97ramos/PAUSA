@@ -261,7 +261,7 @@ export function QuickMovementModal({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-bold text-slate-900 focus:border-emerald-500 focus:outline-none"
                 />
                 {!esIngreso && (
-                  <span className="mt-1 block text-[11px] text-slate-500">
+                  <span className="mt-1 block text-xs text-slate-500">
                     Disponible teórico: <strong>{formatCurrencyARS(efectivoTeorico)}</strong>
                   </span>
                 )}

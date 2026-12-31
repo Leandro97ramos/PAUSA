@@ -99,7 +99,7 @@ export function ShiftHistoryPage() {
                 <h2 className="text-base font-bold text-emerald-950">
                   Jornada #{currentDay.jornada.id} ACTIVA · Turno {currentShift.tipo_turno}
                 </h2>
-                <p className="text-xs text-emerald-800">
+                <p className="text-sm text-emerald-800">
                   Operador actual: <strong>{currentShift.empleado_nombre ?? currentShift.usuario}</strong> · Tiempo del turno:{' '}
                   <strong>{currentShift.horas_transcurridas} hs</strong> · Fondo turno:{' '}
                   <strong className="tabular-nums">{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
@@ -118,7 +118,7 @@ export function ShiftHistoryPage() {
                 <h2 className="text-base font-bold text-emerald-950">
                   Turno #{currentShift.turno_id} EN CURSO — {currentShift.tipo_turno}
                 </h2>
-                <p className="text-xs text-emerald-800">
+                <p className="text-sm text-emerald-800">
                   Operador: <strong>{currentShift.empleado_nombre ?? currentShift.usuario}</strong> · Fondo inicial:{' '}
                   <strong className="tabular-nums">{formatCurrencyARS(currentShift.saldo_inicial)}</strong>
                 </p>
@@ -228,17 +228,17 @@ export function ShiftHistoryPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                    <div className="flex flex-wrap items-center gap-4 text-sm">
                       <div className="text-left sm:text-right">
-                        <span className="block text-slate-500">Ventas</span>
-                        <span className="font-bold tabular-nums text-emerald-700">
+                        <span className="block text-xs text-slate-500">Ventas</span>
+                        <span className="text-base font-bold tabular-nums text-emerald-700">
                           {formatCurrencyARS(totalVentas)}
                         </span>
                       </div>
                       <div className="text-left sm:text-right">
-                        <span className="block text-slate-500">Dif. Acum.</span>
+                        <span className="block text-xs text-slate-500">Dif. Acum.</span>
                         <span
-                          className={`font-bold tabular-nums ${
+                          className={`text-base font-bold tabular-nums ${
                             summary.diferencia_acumulada === 0
                               ? 'text-emerald-700'
                               : summary.diferencia_acumulada > 0
@@ -250,7 +250,7 @@ export function ShiftHistoryPage() {
                         </span>
                       </div>
                       <span
-                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold ${
+                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           summary.jornada.estado === 'ABIERTA'
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-slate-100 text-slate-700'
@@ -299,7 +299,7 @@ export function ShiftHistoryPage() {
                 <tbody className="divide-y divide-slate-100">
                   {items.map((item) => (
                     <tr key={item.turno_id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-sm font-bold text-slate-700">
                         #{item.turno_id}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -308,16 +308,16 @@ export function ShiftHistoryPage() {
                           {item.tipo_turno} ({item.duracion_horas} hs)
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-slate-600">
                         <div>Ap: {new Date(item.fecha_apertura).toLocaleString('es-AR')}</div>
                         {item.fecha_cierre && (
                           <div>Ci: {new Date(item.fecha_cierre).toLocaleString('es-AR')}</div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-800">
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-base font-medium tabular-nums text-slate-800">
                         {item.saldo_inicial != null ? formatCurrencyARS(item.saldo_inicial) : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums text-slate-700">
                         {item.saldo_final_teorico != null && item.saldo_final_real != null ? (
                           <>
                             <div>Teo: {formatCurrencyARS(item.saldo_final_teorico)}</div>
@@ -327,7 +327,7 @@ export function ShiftHistoryPage() {
                           'En curso'
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-base font-semibold tabular-nums">
                         {item.diferencia != null ? (
                           <span
                             className={
@@ -372,7 +372,7 @@ export function ShiftHistoryPage() {
           </div>
 
           {data && data.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
               <span>
                 Página {data.page + 1} de {data.totalPages} ({data.totalElements} turnos)
               </span>

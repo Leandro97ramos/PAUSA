@@ -63,7 +63,7 @@ export function UiScaleControl() {
               title={`${opt.label} (${scalePxToPercent(opt.fontSizePx)}% · ${opt.fontSizePx}px) — ${opt.description}`}
               aria-label={`Talle ${opt.label}`}
               aria-pressed={active}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors ${
+              className={`rounded-md px-2 py-0.5 text-xs font-bold transition-colors ${
                 active
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
@@ -80,7 +80,7 @@ export function UiScaleControl() {
           title={`Ajustar escala (${scalePercent}% · ${fontSizePx}px)`}
           aria-label="Ajuste fino de escala"
           aria-expanded={open}
-          className={`ml-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors ${
+          className={`ml-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold transition-colors ${
             open || isCustom
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-500 hover:bg-white/70 hover:text-slate-900'
@@ -100,12 +100,12 @@ export function UiScaleControl() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold text-slate-900">Escala de Pantalla</p>
-              <p className="text-[11px] tabular-nums text-slate-500">
+              <p className="text-xs tabular-nums text-slate-500">
                 {scalePercent}% · {fontSizePx.toFixed(1).replace(/\.0$/, '')}px base
               </p>
             </div>
             {isCustom && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
                 Personalizado
               </span>
             )}
@@ -144,13 +144,13 @@ export function UiScaleControl() {
             </button>
           </div>
 
-          <div className="mt-1 flex justify-between text-[10px] tabular-nums text-slate-400">
+          <div className="mt-1 flex justify-between text-xs tabular-nums text-slate-400">
             <span>{scalePxToPercent(UI_SCALE_MIN_PX)}% ({UI_SCALE_MIN_PX}px)</span>
             <span>{scalePxToPercent(UI_SCALE_MAX_PX)}% ({UI_SCALE_MAX_PX}px)</span>
           </div>
 
           <div className="mt-3 border-t border-slate-100 pt-2.5">
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Guardar tamaño actual en:
             </p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -159,7 +159,7 @@ export function UiScaleControl() {
                   key={opt.value}
                   type="button"
                   onClick={() => saveCurrentToPreset(opt.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
                 >
                   {opt.shortLabel} ({scalePxToPercent(opt.fontSizePx)}%)
                 </button>
@@ -171,7 +171,7 @@ export function UiScaleControl() {
             <button
               type="button"
               onClick={resetScale}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             >
               <RotateCcw className="h-3 w-3" />
               Restablecer
