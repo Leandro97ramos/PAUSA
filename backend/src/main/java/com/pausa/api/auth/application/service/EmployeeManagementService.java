@@ -8,6 +8,7 @@ import com.pausa.api.shared.domain.exception.DomainException;
 import com.pausa.api.shared.domain.exception.ForbiddenOperationException;
 import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.port.out.CurrentUserPort;
+import com.pausa.api.subscriptions.domain.port.out.SubscriptionLimitPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,15 +25,18 @@ public class EmployeeManagementService implements ManageEmployeesUseCase {
     private final EmployeeRepositoryPort employeeRepository;
     private final PasswordEncoder passwordEncoder;
     private final CurrentUserPort currentUserPort;
+    private final SubscriptionLimitPort subscriptionLimitPort;
 
     public EmployeeManagementService(
             EmployeeRepositoryPort employeeRepository,
             PasswordEncoder passwordEncoder,
-            CurrentUserPort currentUserPort
+            CurrentUserPort currentUserPort,
+            SubscriptionLimitPort subscriptionLimitPort
     ) {
         this.employeeRepository = employeeRepository;
         this.passwordEncoder = passwordEncoder;
         this.currentUserPort = currentUserPort;
+        this.subscriptionLimitPort = subscriptionLimitPort;
     }
 
     @Override
@@ -65,6 +69,7 @@ public class EmployeeManagementService implements ManageEmployeesUseCase {
         if (employeeRepository.existsVisibleByCompanyIdAndNombreIgnoreCase(companyId, nombre)) {
             throw new ConflictException("EMP_NAME_EXISTS", "Ya existe un empleado activo con el nombre '" + nombre + "'");
         }
+        subscriptionLimitPort.validateMaxEmployeesLimit(companyId, employeeRepository.countVisibleByCompanyId(companyId));
 
         String pinHash = null;
         if (command.pinRapido() != null && !command.pinRapido().isBlank()) {
@@ -105,6 +110,9 @@ public class EmployeeManagementService implements ManageEmployeesUseCase {
         boolean visible = command.visible() != null ? command.visible() : existing.visible();
         if (visible && employeeRepository.existsVisibleByCompanyIdAndNombreIgnoreCaseAndIdNot(companyId, nombre, existing.id())) {
             throw new ConflictException("EMP_NAME_EXISTS", "Ya existe otro empleado activo con el nombre '" + nombre + "'");
+        }
+        if (!existing.visible() && visible) {
+            subscriptionLimitPort.validateMaxEmployeesLimit(companyId, employeeRepository.countVisibleByCompanyId(companyId));
         }
 
         String pinHash = existing.pinRapidoHash();

@@ -7,6 +7,9 @@ import com.pausa.api.shared.domain.exception.ForbiddenOperationException;
 import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.exception.UnauthorizedException;
 import com.pausa.api.shifts.domain.exception.ShiftValidationException;
+import com.pausa.api.subscriptions.domain.exception.FeatureNotInPlanException;
+import com.pausa.api.subscriptions.domain.exception.PlanLimitReachedException;
+import com.pausa.api.subscriptions.domain.exception.SubscriptionSuspendedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -79,6 +82,77 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleSaleValidation(SaleValidationException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError(Instant.now(), 400, ex.getCode(), ex.getMessage(), List.of()));
+    }
+
+    public record FeatureNotInPlanError(
+            Instant timestamp,
+            int status,
+            String code,
+            String message,
+            String feature,
+            String plan_actual,
+            String plan_requerido
+    ) {
+    }
+
+    public record PlanLimitReachedError(
+            Instant timestamp,
+            int status,
+            String code,
+            String message,
+            String limit_key,
+            long current_value,
+            int max_value
+    ) {
+    }
+
+    public record SubscriptionSuspendedError(
+            Instant timestamp,
+            int status,
+            String code,
+            String message,
+            Instant fecha_vencimiento
+    ) {
+    }
+
+    @ExceptionHandler(FeatureNotInPlanException.class)
+    public ResponseEntity<FeatureNotInPlanError> handleFeatureNotInPlan(FeatureNotInPlanException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new FeatureNotInPlanError(
+                        Instant.now(),
+                        403,
+                        ex.getCode(),
+                        ex.getMessage(),
+                        ex.getFeature(),
+                        ex.getPlanActual(),
+                        ex.getPlanRequerido()
+                ));
+    }
+
+    @ExceptionHandler(PlanLimitReachedException.class)
+    public ResponseEntity<PlanLimitReachedError> handlePlanLimitReached(PlanLimitReachedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new PlanLimitReachedError(
+                        Instant.now(),
+                        403,
+                        ex.getCode(),
+                        ex.getMessage(),
+                        ex.getLimitKey(),
+                        ex.getCurrentValue(),
+                        ex.getMaxValue()
+                ));
+    }
+
+    @ExceptionHandler(SubscriptionSuspendedException.class)
+    public ResponseEntity<SubscriptionSuspendedError> handleSubscriptionSuspended(SubscriptionSuspendedException ex) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
+                .body(new SubscriptionSuspendedError(
+                        Instant.now(),
+                        402,
+                        ex.getCode(),
+                        ex.getMessage(),
+                        ex.getFechaVencimiento()
+                ));
     }
 
     @ExceptionHandler(DomainException.class)

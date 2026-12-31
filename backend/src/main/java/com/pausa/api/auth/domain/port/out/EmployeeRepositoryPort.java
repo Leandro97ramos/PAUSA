@@ -19,6 +19,8 @@ public interface EmployeeRepositoryPort {
 
     boolean existsVisibleByCompanyIdAndNombreIgnoreCaseAndIdNot(Long companyId, String nombre, Long id);
 
+    long countVisibleByCompanyId(Long companyId);
+
     Map<Long, String> findNamesByIds(Set<Long> employeeIds);
 
     Employee save(Employee employee);

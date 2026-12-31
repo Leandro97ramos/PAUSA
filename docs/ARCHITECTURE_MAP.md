@@ -20,7 +20,7 @@
 | `sales` | POS, pagos combinados, artículos rápidos `F10` y devoluciones (`01.1`) | `sales/SaleController.java` (`/api/v1/ventas`) | `ventas`, `detalle_ventas`, `pagos_venta`, `ventas_rapidas_pendientes`, `ventas_rapidas_imputaciones`, `devoluciones_venta`, `devoluciones_venta_detalle` | `pos/services/posService.ts` | Implementa `SalesCashFlowsPort` y `PendingShiftWarningsPort`; consume `CustomerCreditPort` | ✅ Conectado |
 | `contacts` | Proveedores, clientes y cuentas corrientes / fiados (`01.5`) | `contacts/CustomerController.java` (`/api/v1/clientes`) y `contacts/SupplierController.java` (`/api/v1/proveedores`) | `proveedores`, `clientes`, `cuenta_corriente_movimientos` | `contacts/services/contactsService.ts` | `CustomerCreditPort`, `SupplierValidationPort`; implementa `CreditCashFlowsPort` | ✅ Conectado |
 | `reports` | BI de solo lectura, ganancia bruta O(1) sobre costo histórico y valorización de stock (`01.6`) | `reports/ReportController.java` (`/api/v1/reportes`, exclusivo `ROLE_ADMIN`) | Solo lectura (SQL nativo) | `reports/services/reportsService.ts` | — | ✅ Conectado |
-| `subscriptions` | Planes comerciales (`TRIAL`, `BASE`, `PRO`, `ONLINE`), suscripciones por sucursal, políticas de vigencia/gracia/feature flags e historial auditable (`02.1`, `US-SUS-01`) | Pendiente (`US-SUS-02`: `/api/v1/suscripcion/actual`, `US-SUS-04`: `/api/v1/super-admin/**`) | `planes`, `suscripciones`, `suscripcion_historial` | Pendiente (`US-SUS-03` / `US-SUS-04`) | `PlanRepositoryPort`, `SubscriptionRepositoryPort` | 🚧 Dominio + DB (`V6`) |
+| `subscriptions` | Planes comerciales (`TRIAL`, `BASE`, `PRO`, `ONLINE`), suscripciones por sucursal, políticas de vigencia/gracia/feature flags, guard transversal e historial auditable (`02.1`, `US-SUS-01`, `US-SUS-02`) | `subscriptions/SubscriptionController.java` (`/api/v1/suscripcion/actual`); pendiente `US-SUS-04` (`/api/v1/super-admin/**`) | `planes`, `suscripciones`, `suscripcion_historial` | Pendiente (`US-SUS-03` / `US-SUS-04`) | `PlanRepositoryPort`, `SubscriptionRepositoryPort`, `GetCurrentSubscriptionUseCase`, `SubscriptionLimitPort`, `@RequiresFeature` | 🚧 Backend (`V6` + Guard) |
 
 ---
 
@@ -112,6 +112,9 @@
 - `GET /api/v1/reportes/ranking-productos` — Ranking de productos más vendidos con unidades, facturación y ganancia bruta O(1) (`desde`, `hasta`, `turnoId`, `userId`, `limite`).
 - `GET /api/v1/reportes/medios-pago` — Desglose porcentual y monetario por medio de pago (`desde`, `hasta`, `turnoId`, `userId`).
 
+### `subscriptions` (`/api/v1/suscripcion`)
+- `GET /api/v1/suscripcion/actual` — Estado efectivo, plan vigente, días restantes/gracia, flag `solo_lectura` y feature flags efectivos del `company_id` del JWT (`US-SUS-02`).
+
 ---
 
 ## 3. Dependencias Cruzadas Permitidas (Cableado entre Módulos)
@@ -124,6 +127,7 @@
 - `pos` (frontend) → lee `/api/v1/products` (dueño: `inventory`), `/api/v1/clientes` (dueño: `contacts`) y `/api/v1/configuraciones/catalogo/*` (dueño: `config`).
 - `reports` → módulo analítico de solo lectura con `NamedParameterJdbcTemplate` (SQL nativo sobre `costo_unitario_historico`), consume `CurrentUserPort`; en frontend `ReportsDashboardPage.tsx` lee `/api/v1/auth/operadores` (dueño: `auth`) para filtro de operador.
 - `history` (frontend `/historial`, `frontend/src/modules/history/`) → vista agregadora de solo lectura/acciones reutilizando modales existentes (`ReturnSaleModal`, `QuickSaleReconciliationModal`, `JornadaSummaryCard`) y consumiendo endpoints de `sales` (`/api/v1/ventas`), `treasury` (`/api/v1/tesoreria/movimientos`), `shifts` (`/api/v1/jornadas`), `auth` (`/api/v1/empleados`) y `config` (`/api/v1/configuraciones/catalogo/*`). Sin controller ni tablas propias.
+- `subscriptions` → consume `CurrentUserPort`; expone `SubscriptionLimitPort` consumido por `auth` (`EmployeeManagementService`, validación `max_empleados` `RN-SUS-05`) y `SubscriptionGuardInterceptor` / `@RequiresFeature` aplicados en `reports` (`reportes_bi`) y `treasury` (`caja_fuerte_sheets` en endpoints de sincronización Google Sheets).
 
 ---
 

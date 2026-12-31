@@ -50,6 +50,11 @@ public class EmployeePersistenceAdapter implements EmployeeRepositoryPort {
     }
 
     @Override
+    public long countVisibleByCompanyId(Long companyId) {
+        return jpaRepository.countByCompanyIdAndVisibleTrue(companyId);
+    }
+
+    @Override
     public Map<Long, String> findNamesByIds(Set<Long> employeeIds) {
         if (employeeIds == null || employeeIds.isEmpty()) {
             return Map.of();

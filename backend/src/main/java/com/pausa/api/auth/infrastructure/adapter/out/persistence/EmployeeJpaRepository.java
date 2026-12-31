@@ -15,6 +15,8 @@ public interface EmployeeJpaRepository extends JpaRepository<EmployeeEntity, Lon
 
     List<EmployeeEntity> findAllByCompanyIdOrderByNombreAsc(Long companyId);
 
+    long countByCompanyIdAndVisibleTrue(Long companyId);
+
     @Query("""
             SELECT COUNT(e) > 0 FROM EmployeeEntity e
             WHERE e.companyId = :companyId

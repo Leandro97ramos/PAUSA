@@ -6,6 +6,8 @@ import com.pausa.api.auth.domain.port.out.EmployeeRepositoryPort;
 import com.pausa.api.shared.domain.exception.ConflictException;
 import com.pausa.api.shared.domain.exception.ForbiddenOperationException;
 import com.pausa.api.shared.domain.port.out.CurrentUserPort;
+import com.pausa.api.subscriptions.domain.exception.PlanLimitReachedException;
+import com.pausa.api.subscriptions.domain.port.out.SubscriptionLimitPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,12 +29,18 @@ class EmployeeManagementServiceTest {
     @Mock private EmployeeRepositoryPort employeeRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private CurrentUserPort currentUserPort;
+    @Mock private SubscriptionLimitPort subscriptionLimitPort;
 
     private EmployeeManagementService service;
 
     @BeforeEach
     void setUp() {
-        service = new EmployeeManagementService(employeeRepository, passwordEncoder, currentUserPort);
+        service = new EmployeeManagementService(
+                employeeRepository,
+                passwordEncoder,
+                currentUserPort,
+                subscriptionLimitPort
+        );
         lenient().when(currentUserPort.getCurrentCompanyId()).thenReturn(7L);
         lenient().when(currentUserPort.getCurrentRole()).thenReturn("ADMIN");
     }
@@ -90,5 +98,18 @@ class EmployeeManagementServiceTest {
         var visibleList = service.listEmployees(false);
         assertEquals(1, visibleList.size());
         assertThrows(ForbiddenOperationException.class, () -> service.listEmployees(true));
+    }
+
+    @Test
+    void createEmployee_throwsPlanLimitReachedAndDoesNotSaveWhenAtLimit() {
+        when(employeeRepository.existsVisibleByCompanyIdAndNombreIgnoreCase(7L, "Nuevo")).thenReturn(false);
+        when(employeeRepository.countVisibleByCompanyId(7L)).thenReturn(3L);
+        doThrow(new PlanLimitReachedException("max_empleados", 3L, 3, "Tope alcanzado"))
+                .when(subscriptionLimitPort).validateMaxEmployeesLimit(7L, 3L);
+
+        assertThrows(PlanLimitReachedException.class, () -> service.createEmployee(
+                new ManageEmployeesUseCase.CreateEmployeeCommand("Nuevo", "CAJERO", null)
+        ));
+        verify(employeeRepository, never()).save(any());
     }
 }

@@ -5,6 +5,7 @@ import com.pausa.api.reports.domain.model.StockValuationReport;
 import com.pausa.api.reports.domain.model.TopProductRankingItem;
 import com.pausa.api.reports.domain.port.in.ReportsQueryUseCase;
 import com.pausa.api.shared.domain.exception.DomainException;
+import com.pausa.api.subscriptions.infrastructure.adapter.in.web.RequiresFeature;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +28,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/reportes")
 @PreAuthorize("hasRole('ADMIN')")
+@RequiresFeature("reportes_bi")
 public class ReportController {
 
     private final ReportsQueryUseCase reportsQueryUseCase;

@@ -1,5 +1,6 @@
 package com.pausa.api.treasury.infrastructure.adapter.in.web;
 
+import com.pausa.api.subscriptions.infrastructure.adapter.in.web.RequiresFeature;
 import com.pausa.api.treasury.domain.model.SafeBoxWithdrawal;
 import com.pausa.api.treasury.domain.port.in.SafeBoxUseCase;
 import jakarta.validation.Valid;
@@ -110,6 +111,7 @@ public class SafeBoxController {
     }
 
     @PostMapping("/retiros/{id}/reintentar")
+    @RequiresFeature("caja_fuerte_sheets")
     public ResponseEntity<SafeBoxWithdrawalResponse> retrySingle(@PathVariable Long id) {
         SafeBoxWithdrawal updated = safeBoxUseCase.retryWithdrawalSync(id);
         String msg = updated.syncStatus() == SafeBoxWithdrawal.SyncStatus.SINCRONIZADO
@@ -119,6 +121,7 @@ public class SafeBoxController {
     }
 
     @PostMapping("/sincronizar")
+    @RequiresFeature("caja_fuerte_sheets")
     public ResponseEntity<SyncBatchResponse> forceSync() {
         var result = safeBoxUseCase.forceSyncPendingByCurrentCompany();
         return ResponseEntity.ok(new SyncBatchResponse(
