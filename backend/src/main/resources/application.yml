@@ -58,3 +58,16 @@ spring:
 pausa:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: demo
+
+pausa:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*}
+  demo-seed:
+    with-images: ${DEMO_SEED_WITH_IMAGES:false}
+    reset: ${DEMO_SEED_RESET:false}

@@ -1,5 +1,6 @@
 package com.pausa.api.shared.infrastructure.adapter.in.web;
 
+import com.pausa.api.sales.domain.exception.SaleValidationException;
 import com.pausa.api.shared.domain.exception.ConflictException;
 import com.pausa.api.shared.domain.exception.DomainException;
 import com.pausa.api.shared.domain.exception.ForbiddenOperationException;
@@ -70,6 +71,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ShiftValidationException.class)
     public ResponseEntity<ApiError> handleShiftValidation(ShiftValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiError(Instant.now(), 400, ex.getCode(), ex.getMessage(), List.of()));
+    }
+
+    @ExceptionHandler(SaleValidationException.class)
+    public ResponseEntity<ApiError> handleSaleValidation(SaleValidationException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError(Instant.now(), 400, ex.getCode(), ex.getMessage(), List.of()));
     }

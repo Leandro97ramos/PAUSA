@@ -7,9 +7,11 @@ import {
   Plus,
   Search,
   Split,
+  Trash2,
   X,
   Zap,
 } from 'lucide-react';
+import { usePosCart } from '../../../app/PosCartContext';
 import { useShift } from '../../../app/ShiftContext';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
@@ -21,20 +23,7 @@ import { ProductTable } from '../components/ProductTable';
 import { QuickItemModal } from '../components/QuickItemModal';
 import { SearchProductModal } from '../components/SearchProductModal';
 import { resolvePriceForList, usePosMutations } from '../hooks/usePos';
-import type { PosCatalogProduct, PosTabState } from '../types/pos.types';
-
-function createEmptyTab(index: number, defaultPaymentId: number | null): PosTabState {
-  return {
-    id: `tab-${Date.now()}-${index}`,
-    label: `Venta ${index}`,
-    nroLista: 1,
-    clienteIdInput: '',
-    nroComprobante: '',
-    selectedMetodoPagoId: defaultPaymentId,
-    cashTenderedInput: '',
-    items: [],
-  };
-}
+import type { PosCatalogProduct } from '../types/pos.types';
 
 export function POSContainer() {
   const {
@@ -58,9 +47,17 @@ export function POSContainer() {
   const { createSale } = usePosMutations();
   const scannerInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [tabs, setTabs] = useState<PosTabState[]>(() => [createEmptyTab(1, null)]);
-  const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id);
-  const [tabCounter, setTabCounter] = useState<number>(1);
+  const {
+    tabs,
+    activeTabId,
+    activeTab,
+    setTabs,
+    setActiveTabId,
+    updateActiveTab,
+    addNewTab,
+    closeTab,
+    clearActiveTab,
+  } = usePosCart();
 
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [quickItemModalOpen, setQuickItemModalOpen] = useState(false);
@@ -74,17 +71,24 @@ export function POSContainer() {
     alerts: string[];
   } | null>(null);
 
-  // Set default payment method on tabs without one once METODOS_PAGO loads
+  // Set default payment method on tabs without a valid one once METODOS_PAGO loads
   useEffect(() => {
-    if (!defaultCashMethod) return;
+    if (!defaultCashMethod || paymentMethods.length === 0) return;
     setTabs((prev) =>
-      prev.map((t) =>
-        t.selectedMetodoPagoId == null
-          ? { ...t, selectedMetodoPagoId: defaultCashMethod.id }
-          : t
+      prev.some(
+        (t) =>
+          t.selectedMetodoPagoId == null ||
+          !paymentMethods.some((m) => m.id === t.selectedMetodoPagoId)
       )
+        ? prev.map((t) =>
+            t.selectedMetodoPagoId == null ||
+            !paymentMethods.some((m) => m.id === t.selectedMetodoPagoId)
+              ? { ...t, selectedMetodoPagoId: defaultCashMethod.id }
+              : t
+          )
+        : prev
     );
-  }, [defaultCashMethod]);
+  }, [defaultCashMethod, paymentMethods, setTabs]);
 
   const anyModalOpen =
     searchModalOpen ||
@@ -106,18 +110,6 @@ export function POSContainer() {
       focusScanner();
     }
   }, [anyModalOpen, isShiftOpen, activeTabId, focusScanner]);
-
-  const activeTab = useMemo(
-    () => tabs.find((t) => t.id === activeTabId) ?? tabs[0],
-    [tabs, activeTabId]
-  );
-
-  const updateActiveTab = useCallback(
-    (updater: (tab: PosTabState) => PosTabState) => {
-      setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? updater(t) : t)));
-    },
-    [activeTab.id]
-  );
 
   const addCatalogProduct = useCallback(
     (product: PosCatalogProduct) => {
@@ -160,30 +152,24 @@ export function POSContainer() {
   );
 
   const handleAddNewTab = useCallback(() => {
-    const nextNum = tabCounter + 1;
-    const newTab = createEmptyTab(nextNum, defaultCashMethod?.id ?? null);
-    setTabCounter(nextNum);
-    setTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newTab.id);
-  }, [tabCounter, defaultCashMethod]);
+    addNewTab(defaultCashMethod?.id ?? null);
+  }, [addNewTab, defaultCashMethod]);
 
   const handleCloseTab = (tabId: string) => {
-    if (tabs.length <= 1) {
-      updateActiveTab((t) => ({
-        ...t,
-        items: [],
-        cashTenderedInput: '',
-        clienteIdInput: '',
-        nroComprobante: '',
-      }));
-      return;
-    }
-    const remaining = tabs.filter((t) => t.id !== tabId);
-    setTabs(remaining);
-    if (activeTabId === tabId) {
-      setActiveTabId(remaining[remaining.length - 1].id);
-    }
+    closeTab(tabId);
   };
+
+  const handleClearCart = () => {
+    setErrorMsg(null);
+    clearActiveTab(defaultCashMethod?.id ?? null);
+    focusScanner();
+  };
+
+  const hasCartContent =
+    activeTab.items.length > 0 ||
+    Boolean(activeTab.clienteIdInput) ||
+    Boolean(activeTab.nroComprobante) ||
+    Boolean(activeTab.cashTenderedInput);
 
   const handleListChange = (nextList: number) => {
     updateActiveTab((tab) => ({
@@ -250,15 +236,10 @@ export function POSContainer() {
       });
       setCombinedModalOpen(false);
 
-      updateActiveTab((tab) => ({
-        ...tab,
-        items: [],
-        cashTenderedInput: '',
-        nroComprobante: '',
-      }));
+      clearActiveTab(defaultCashMethod?.id ?? null);
       focusScanner();
     },
-    [activeTab, createSale, updateActiveTab, focusScanner]
+    [activeTab, createSale, clearActiveTab, defaultCashMethod, focusScanner]
   );
 
   const handleSinglePaymentCheckout = useCallback(async () => {
@@ -428,6 +409,17 @@ export function POSContainer() {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            disabled={!hasCartContent}
+            onClick={handleClearCart}
+            title="Vaciar / Limpiar carrito actual"
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Vaciar carrito
+          </button>
 
           <button
             type="button"

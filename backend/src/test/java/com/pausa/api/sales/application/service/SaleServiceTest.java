@@ -12,7 +12,9 @@ import com.pausa.api.sales.domain.port.in.ReturnSaleUseCase;
 import com.pausa.api.sales.domain.port.out.QuickSaleRepositoryPort;
 import com.pausa.api.sales.domain.port.out.SaleRepositoryPort;
 import com.pausa.api.sales.domain.port.out.SaleReturnRepositoryPort;
+import com.pausa.api.shared.domain.exception.ResourceNotFoundException;
 import com.pausa.api.shared.domain.port.out.CurrentUserPort;
+import com.pausa.api.shared.infrastructure.adapter.in.web.GlobalExceptionHandler;
 import com.pausa.api.shifts.domain.port.out.ActiveShiftPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -463,5 +465,166 @@ class SaleServiceTest {
         ), 0, 20);
         verify(saleRepository, times(2)).search(captor.capture(), eq(0), eq(20));
         assertThat(captor.getValue().turnoId()).isEqualTo(-1L);
+    }
+
+    @Test
+    void registerReturn_toAbonoWithoutSaleClient_withValidClienteId_validatesAndCreditsTargetCustomer() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(activeShiftPort.requireOpenShift(1L, 1L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(105L, 1L, 1L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(91L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        91L, "MOTIVO_DEVOLUCION", "CAMBIO", "Cambio", true, Map.of()
+                )));
+        when(configLookupPort.findDetailSummaryById(16L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        16L, "METODOS_PAGO", "ABONO", "Cuenta Corriente / Abono", true, Map.of()
+                )));
+
+        SaleItem line = new SaleItem(
+                5004L, 900L, 1001L, "Gaseosa 1.5L", null, false, 1,
+                new BigDecimal("1.0000"), new BigDecimal("1500.0000"), BigDecimal.ZERO,
+                new BigDecimal("1000.0000"), new BigDecimal("1500.0000")
+        );
+        Sale originalSale = new Sale(
+                900L, 1L, 105L, 1L, null, null, new BigDecimal("1500.0000"),
+                Sale.SaleStatus.CONFIRMADA, Instant.now(), List.of(line),
+                List.of(new SalePayment(1L, 900L, 12L, "EFECTIVO", "Efectivo", new BigDecimal("1500.0000")))
+        );
+
+        when(saleRepository.findByIdAndCompanyId(900L, 1L)).thenReturn(Optional.of(originalSale));
+        when(saleReturnRepository.sumReturnedQuantitiesByVentaId(900L)).thenReturn(Map.of());
+        when(saleReturnRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(saleRepository.updateStatus(eq(900L), any())).thenAnswer(inv ->
+                new Sale(900L, 1L, 105L, 1L, null, null, originalSale.total(),
+                        inv.getArgument(1), originalSale.fecha(), originalSale.items(), originalSale.pagos())
+        );
+
+        var res = saleService.registerReturn(900L, new ReturnSaleUseCase.RegisterReturnCommand(
+                91L, 16L, true, "Acreditar a cliente habitual",
+                List.of(new ReturnSaleUseCase.ReturnItemInput(5004L, BigDecimal.ONE, new BigDecimal("1500.00"))),
+                77L
+        ));
+
+        assertThat(res.updatedSale().estado()).isEqualTo(Sale.SaleStatus.ANULADA);
+        verify(customerCreditPort).validateCustomerBelongsToCompany(1L, 77L);
+        verify(customerCreditPort).registerRefundCreditNote(
+                eq(1L), eq(77L), eq(900L), eq(1L), argThat(m -> m.compareTo(new BigDecimal("1500.00")) == 0)
+        );
+        verify(posInventoryPort).restoreStockAtomically(eq(1001L), eq(1L), argThat(q -> q.compareTo(BigDecimal.ONE) == 0));
+    }
+
+    @Test
+    void registerReturn_toAbonoWithoutSaleClient_andWithoutClienteId_returns400() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(activeShiftPort.requireOpenShift(1L, 1L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(105L, 1L, 1L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(91L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        91L, "MOTIVO_DEVOLUCION", "CAMBIO", "Cambio", true, Map.of()
+                )));
+        when(configLookupPort.findDetailSummaryById(16L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        16L, "METODOS_PAGO", "ABONO", "Cuenta Corriente / Abono", true, Map.of()
+                )));
+
+        SaleItem line = new SaleItem(
+                5004L, 900L, 1001L, "Gaseosa 1.5L", null, false, 1,
+                new BigDecimal("1.0000"), new BigDecimal("1500.0000"), BigDecimal.ZERO,
+                new BigDecimal("1000.0000"), new BigDecimal("1500.0000")
+        );
+        Sale originalSale = new Sale(
+                900L, 1L, 105L, 1L, null, null, new BigDecimal("1500.0000"),
+                Sale.SaleStatus.CONFIRMADA, Instant.now(), List.of(line),
+                List.of(new SalePayment(1L, 900L, 12L, "EFECTIVO", "Efectivo", new BigDecimal("1500.0000")))
+        );
+        when(saleRepository.findByIdAndCompanyId(900L, 1L)).thenReturn(Optional.of(originalSale));
+
+        SaleValidationException[] thrown = new SaleValidationException[1];
+        assertThatThrownBy(() -> saleService.registerReturn(900L, new ReturnSaleUseCase.RegisterReturnCommand(
+                91L, 16L, true, "Sin cliente",
+                List.of(new ReturnSaleUseCase.ReturnItemInput(5004L, BigDecimal.ONE, new BigDecimal("1500.00"))),
+                null
+        )))
+                .isInstanceOfSatisfying(SaleValidationException.class, ex -> thrown[0] = ex)
+                .hasMessageContaining("Debe seleccionar un cliente para acreditar en cuenta corriente");
+
+        var httpResponse = new GlobalExceptionHandler().handleSaleValidation(thrown[0]);
+        assertThat(httpResponse.getStatusCode().value()).isEqualTo(400);
+        verify(saleReturnRepository, never()).save(any());
+        verify(customerCreditPort, never()).registerRefundCreditNote(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void registerReturn_toAbonoWithClienteIdFromAnotherCompany_returns404() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        when(currentUserPort.getCurrentUserId()).thenReturn(1L);
+        when(activeShiftPort.requireOpenShift(1L, 1L))
+                .thenReturn(new ActiveShiftPort.ActiveShiftInfo(105L, 1L, 1L, 21L, Instant.now()));
+        when(configLookupPort.findDetailSummaryById(91L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        91L, "MOTIVO_DEVOLUCION", "CAMBIO", "Cambio", true, Map.of()
+                )));
+        when(configLookupPort.findDetailSummaryById(16L))
+                .thenReturn(Optional.of(new ConfigLookupPort.ConfigDetailSummary(
+                        16L, "METODOS_PAGO", "ABONO", "Cuenta Corriente / Abono", true, Map.of()
+                )));
+
+        SaleItem line = new SaleItem(
+                5004L, 900L, 1001L, "Gaseosa 1.5L", null, false, 1,
+                new BigDecimal("1.0000"), new BigDecimal("1500.0000"), BigDecimal.ZERO,
+                new BigDecimal("1000.0000"), new BigDecimal("1500.0000")
+        );
+        Sale originalSale = new Sale(
+                900L, 1L, 105L, 1L, null, null, new BigDecimal("1500.0000"),
+                Sale.SaleStatus.CONFIRMADA, Instant.now(), List.of(line),
+                List.of(new SalePayment(1L, 900L, 12L, "EFECTIVO", "Efectivo", new BigDecimal("1500.0000")))
+        );
+        when(saleRepository.findByIdAndCompanyId(900L, 1L)).thenReturn(Optional.of(originalSale));
+        doThrow(new ResourceNotFoundException("FIA_CLIENT_NOT_FOUND", "Cliente no encontrado: 999"))
+                .when(customerCreditPort).validateCustomerBelongsToCompany(1L, 999L);
+
+        ResourceNotFoundException[] thrown = new ResourceNotFoundException[1];
+        assertThatThrownBy(() -> saleService.registerReturn(900L, new ReturnSaleUseCase.RegisterReturnCommand(
+                91L, 16L, true, "Cliente otro kiosco",
+                List.of(new ReturnSaleUseCase.ReturnItemInput(5004L, BigDecimal.ONE, new BigDecimal("1500.00"))),
+                999L
+        )))
+                .isInstanceOfSatisfying(ResourceNotFoundException.class, ex -> thrown[0] = ex);
+
+        var httpResponse = new GlobalExceptionHandler().handleNotFound(thrown[0]);
+        assertThat(httpResponse.getStatusCode().value()).isEqualTo(404);
+        verify(posInventoryPort, never()).restoreStockAtomically(anyLong(), anyLong(), any());
+        verify(saleReturnRepository, never()).save(any());
+        verify(customerCreditPort, never()).registerRefundCreditNote(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void listQuickSales_returnsPaymentMethodsOfOriginalSale() {
+        when(currentUserPort.getCurrentCompanyId()).thenReturn(1L);
+        List<QuickSalePending.PaymentMethodSummary> mediosPago = List.of(
+                new QuickSalePending.PaymentMethodSummary("EFECTIVO", "Efectivo", new BigDecimal("2000.0000")),
+                new QuickSalePending.PaymentMethodSummary("TRANSFERENCIA", "Transferencia", new BigDecimal("1500.0000"))
+        );
+        QuickSalePending pending = new QuickSalePending(
+                40L, 501L, 901L, 1L, Instant.now(), "Varios F10",
+                new BigDecimal("3500.0000"), new BigDecimal("3500.0000"),
+                QuickSalePending.QuickSaleStatus.EN_ESPERA, null, null, List.of(), mediosPago
+        );
+        when(quickSaleRepository.findByCompanyAndOptionalStatus(1L, "EN_ESPERA"))
+                .thenReturn(List.of(pending));
+
+        List<QuickSalePending> result = saleService.listQuickSales("EN_ESPERA");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).mediosPago()).hasSize(2);
+        assertThat(result.get(0).mediosPago().get(0).codigo()).isEqualTo("EFECTIVO");
+        assertThat(result.get(0).mediosPago().get(0).metodo()).isEqualTo("Efectivo");
+        assertThat(result.get(0).mediosPago().get(0).monto()).isEqualByComparingTo("2000.0000");
+        assertThat(result.get(0).mediosPago().get(1).codigo()).isEqualTo("TRANSFERENCIA");
+        assertThat(result.get(0).mediosPago().get(1).metodo()).isEqualTo("Transferencia");
+        assertThat(result.get(0).mediosPago().get(1).monto()).isEqualByComparingTo("1500.0000");
     }
 }

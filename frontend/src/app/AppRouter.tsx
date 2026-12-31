@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
 import { useAuth } from './AuthContext';
 import { LoginPage } from './LoginPage';
+import { PosCartProvider } from './PosCartContext';
 import { ShiftProvider } from './ShiftContext';
 import { ContactsPage } from '../modules/contacts/pages/ContactsPage';
 import { HistoryPage } from '../modules/history/pages/HistoryPage';
@@ -13,7 +14,7 @@ import { ShiftHistoryPage } from '../modules/shifts/pages/ShiftHistoryPage';
 import { TreasuryDashboard } from '../modules/treasury/pages/TreasuryDashboard';
 
 function ProtectedShell() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -29,7 +30,9 @@ function ProtectedShell() {
 
   return (
     <ShiftProvider>
-      <AppLayout />
+      <PosCartProvider key={user?.company_id ?? 'anon'}>
+        <AppLayout />
+      </PosCartProvider>
     </ShiftProvider>
   );
 }

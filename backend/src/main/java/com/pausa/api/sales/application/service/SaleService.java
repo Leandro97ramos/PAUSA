@@ -347,7 +347,8 @@ public class SaleService implements
                     QuickSalePending.QuickSaleStatus.VENTA_SUELTA,
                     userId,
                     now,
-                    existing.imputaciones()
+                    existing.imputaciones(),
+                    existing.mediosPago()
             ));
             return new ReconcileResult(closedLoose, List.of());
         }
@@ -425,7 +426,8 @@ public class SaleService implements
                 targetStatus,
                 targetStatus == QuickSalePending.QuickSaleStatus.CONCILIADA ? userId : existing.conciliadoPorUserId(),
                 targetStatus == QuickSalePending.QuickSaleStatus.CONCILIADA ? now : existing.conciliadoAt(),
-                newImputations
+                newImputations,
+                existing.mediosPago()
         ));
 
         return new ReconcileResult(saved, stockAlerts);
@@ -472,11 +474,16 @@ public class SaleService implements
 
         boolean isCreditAbono = "FIADO".equalsIgnoreCase(metodoSummary.code())
                 || "ABONO".equalsIgnoreCase(metodoSummary.code());
-        if (isCreditAbono && sale.clienteId() == null) {
-            throw new SaleValidationException(
-                    "POS_REFUND_ABONO_REQUIRES_CLIENT",
-                    "Para reintegrar como Abono en Cuenta Corriente, la venta debe tener un cliente asociado"
-            );
+        Long targetClienteId = null;
+        if (isCreditAbono) {
+            targetClienteId = command.clienteId() != null ? command.clienteId() : sale.clienteId();
+            if (targetClienteId == null) {
+                throw new SaleValidationException(
+                        "POS_REFUND_ABONO_REQUIRES_CLIENT",
+                        "Debe seleccionar un cliente para acreditar en cuenta corriente"
+                );
+            }
+            customerCreditPort.validateCustomerBelongsToCompany(companyId, targetClienteId);
         }
 
         if (command.itemsDevueltos() == null || command.itemsDevueltos().isEmpty()) {
@@ -567,7 +574,7 @@ public class SaleService implements
 
         if (isCreditAbono) {
             customerCreditPort.registerRefundCreditNote(
-                    companyId, sale.clienteId(), sale.id(), userId, totalRefundAmount
+                    companyId, targetClienteId, sale.id(), userId, totalRefundAmount
             );
         }
 

@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { CheckCircle2, Minus, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { usePosMutations, usePosProductSearch, useQuickSalesQuery } from '../hooks/usePos';
-import type { PosCatalogProduct, QuickSalePendingRecord } from '../types/pos.types';
+import type {
+  PosCatalogProduct,
+  QuickSalePaymentMethodRecord,
+  QuickSalePendingRecord,
+} from '../types/pos.types';
 import { ProductThumbnail } from './ProductThumbnail';
 
 interface QuickSaleReconciliationModalProps {
@@ -32,6 +36,58 @@ function statusBadge(estado: QuickSalePendingRecord['estado']) {
     case 'VENTA_SUELTA':
       return { label: 'Venta Suelta', cls: 'bg-slate-200 text-slate-700' };
   }
+}
+
+function paymentMethodBadgeClass(codigo: string): string {
+  switch (codigo.toUpperCase()) {
+    case 'EFECTIVO':
+      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'TRANSFERENCIA':
+      return 'bg-sky-100 text-sky-800 border-sky-200';
+    case 'DEBITO':
+    case 'CREDITO':
+      return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+    case 'FIADO':
+    case 'ABONO':
+      return 'bg-amber-100 text-amber-800 border-amber-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+}
+
+function PaymentMethodBadges({
+  mediosPago,
+  align = 'left',
+}: {
+  mediosPago?: QuickSalePaymentMethodRecord[];
+  align?: 'left' | 'right';
+}) {
+  const list = mediosPago ?? [];
+  const alignClass = align === 'right' ? 'justify-end' : 'justify-start';
+  if (list.length === 0) {
+    return (
+      <div className={`mt-1 flex flex-wrap gap-1 ${alignClass}`}>
+        <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+          Sin dato
+        </span>
+      </div>
+    );
+  }
+  const isCombined = list.length > 1;
+  return (
+    <div className={`mt-1 flex flex-wrap gap-1 ${alignClass}`}>
+      {list.map((p, idx) => (
+        <span
+          key={`${p.codigo}-${idx}`}
+          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${paymentMethodBadgeClass(
+            p.codigo
+          )}`}
+        >
+          {isCombined ? `${p.metodo} (${formatCurrencyARS(p.monto)})` : p.metodo}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 export function QuickSaleReconciliationModal({
@@ -224,6 +280,12 @@ export function QuickSaleReconciliationModal({
                   {formatCurrencyARS(selectedQuickSale.monto_original)} /{' '}
                   {formatCurrencyARS(saldoPendiente)}
                 </p>
+                <div className="mt-1">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Medio de pago
+                  </span>
+                  <PaymentMethodBadges mediosPago={selectedQuickSale.medios_pago} />
+                </div>
               </div>
               <div>
                 <span className="text-xs text-slate-500">Imputando Ahora</span>
@@ -501,7 +563,8 @@ export function QuickSaleReconciliationModal({
                             {item.descripcion_manual}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-slate-700">
-                            {formatCurrencyARS(item.monto_original)}
+                            <div>{formatCurrencyARS(item.monto_original)}</div>
+                            <PaymentMethodBadges mediosPago={item.medios_pago} align="right" />
                           </td>
                           <td className="px-4 py-3 text-right font-bold text-slate-900">
                             {formatCurrencyARS(item.saldo_pendiente)}

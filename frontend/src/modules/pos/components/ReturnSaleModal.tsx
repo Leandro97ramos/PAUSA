@@ -3,6 +3,7 @@ import { Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { DynamicSelect } from '../../../shared/components/DynamicSelect';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
+import { useCustomersQuery } from '../../contacts/hooks/useContacts';
 import { usePosMutations, useSaleDetailQuery } from '../hooks/usePos';
 
 interface ReturnSaleModalProps {
@@ -19,10 +20,26 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
 
   const [motivoId, setMotivoId] = useState<number | null>(null);
   const [metodoReintegroId, setMetodoReintegroId] = useState<number | ''>('');
+  const [selectedClienteId, setSelectedClienteId] = useState<string>('');
   const [reintegrarStock, setReintegrarStock] = useState<boolean>(true);
   const [observaciones, setObservaciones] = useState<string>('');
   const [returnQuantities, setReturnQuantities] = useState<Record<number, number>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const refundMethods = (paymentMethods?.items ?? []).filter((m) =>
+    ALLOWED_REFUND_CODES.has(m.codigo.toUpperCase())
+  );
+  const selectedRefundMethod =
+    refundMethods.find((m) => m.id === Number(metodoReintegroId)) ?? null;
+  const isCreditAbono =
+    selectedRefundMethod != null &&
+    (selectedRefundMethod.codigo.toUpperCase() === 'FIADO' ||
+      selectedRefundMethod.codigo.toUpperCase() === 'ABONO');
+
+  const { data: customersList = [], isLoading: isLoadingCustomers } = useCustomersQuery(
+    { includeHidden: false },
+    saleId != null && isCreditAbono
+  );
 
   useEffect(() => {
     if (sale) {
@@ -30,6 +47,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
       setReintegrarStock(true);
       setObservaciones('');
       setErrorMsg(null);
+      setSelectedClienteId(sale.cliente_id != null ? String(sale.cliente_id) : '');
 
       const initialQty: Record<number, number> = {};
       for (const item of sale.items) {
@@ -39,19 +57,27 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
       setReturnQuantities(initialQty);
 
       const cashOption = (paymentMethods?.items ?? []).find((m) => m.codigo === 'EFECTIVO');
+      setMetodoReintegroId(cashOption ? cashOption.id : '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sale?.id]);
+
+  useEffect(() => {
+    if (sale && metodoReintegroId === '') {
+      const cashOption = (paymentMethods?.items ?? []).find((m) => m.codigo === 'EFECTIVO');
       if (cashOption) {
         setMetodoReintegroId(cashOption.id);
       }
     }
-  }, [sale, paymentMethods]);
+  }, [sale, paymentMethods, metodoReintegroId]);
 
   if (saleId == null) {
     return null;
   }
 
-  const refundMethods = (paymentMethods?.items ?? []).filter((m) =>
-    ALLOWED_REFUND_CODES.has(m.codigo.toUpperCase())
-  );
+  const missingCreditClient = isCreditAbono && !selectedClienteId.trim();
+  const originalClientNotInList =
+    sale?.cliente_id != null && !customersList.some((c) => c.id === sale.cliente_id);
 
   const selectedLines = (sale?.items ?? [])
     .map((item) => {
@@ -81,6 +107,10 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
       setErrorMsg('Seleccioná el medio de reintegro.');
       return;
     }
+    if (missingCreditClient) {
+      setErrorMsg('Debe seleccionar un cliente para acreditar en cuenta corriente.');
+      return;
+    }
     if (selectedLines.length === 0) {
       setErrorMsg('Seleccioná al menos 1 unidad para devolver.');
       return;
@@ -94,6 +124,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
           metodo_reintegro_config_id: Number(metodoReintegroId),
           reintegrar_stock: reintegrarStock,
           observaciones: observaciones.trim() || undefined,
+          cliente_id: isCreditAbono && selectedClienteId.trim() ? Number(selectedClienteId) : undefined,
           items_devueltos: selectedLines,
         },
       });
@@ -169,6 +200,40 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
                 </select>
               </div>
             </div>
+
+            {isCreditAbono && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+                <label className="mb-1 block text-xs font-bold text-amber-950">
+                  Cliente para acreditar en Cuenta Corriente *
+                </label>
+                <p className="mb-2 text-[11px] text-amber-800">
+                  {sale.cliente_id != null
+                    ? `Cliente original de la venta: ${sale.cliente_nombre ?? `Cliente #${sale.cliente_id}`}. Podés mantenerlo o elegir otro cliente activo.`
+                    : 'La venta original no tenía cliente asignado. Seleccioná obligatoriamente un cliente para acreditar el saldo.'}
+                </p>
+                <select
+                  required
+                  value={selectedClienteId}
+                  onChange={(e) => setSelectedClienteId(e.target.value)}
+                  disabled={isLoadingCustomers}
+                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none disabled:opacity-60"
+                >
+                  <option value="">
+                    {isLoadingCustomers ? 'Cargando clientes...' : 'Seleccionar cliente...'}
+                  </option>
+                  {originalClientNotInList && sale.cliente_id != null && (
+                    <option value={String(sale.cliente_id)}>
+                      #{sale.cliente_id} {sale.cliente_nombre ?? 'Cliente original'}
+                    </option>
+                  )}
+                  {customersList.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      #{c.id} {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
               <div>
@@ -300,7 +365,7 @@ export function ReturnSaleModal({ saleId, onClose }: ReturnSaleModalProps) {
                 </button>
                 <button
                   type="submit"
-                  disabled={registerReturn.isPending || selectedLines.length === 0}
+                  disabled={registerReturn.isPending || selectedLines.length === 0 || missingCreditClient}
                   className="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                   {registerReturn.isPending ? 'Procesando...' : 'Confirmar Devolución'}

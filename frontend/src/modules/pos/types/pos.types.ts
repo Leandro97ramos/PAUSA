@@ -174,6 +174,12 @@ export interface QuickSaleImputationRecord {
   created_at: string;
 }
 
+export interface QuickSalePaymentMethodRecord {
+  codigo: string;
+  metodo: string;
+  monto: number;
+}
+
 export interface QuickSalePendingRecord {
   id: number;
   detalle_venta_id: number;
@@ -186,6 +192,7 @@ export interface QuickSalePendingRecord {
   conciliado_por_user_id: number | null;
   conciliado_at: string | null;
   imputaciones: QuickSaleImputationRecord[];
+  medios_pago?: QuickSalePaymentMethodRecord[];
 }
 
 export interface ReconcileQuickSalePayload {
@@ -207,6 +214,7 @@ export interface CreateReturnPayload {
   metodo_reintegro_config_id: number;
   reintegrar_stock: boolean;
   observaciones?: string;
+  cliente_id?: number | null;
   items_devueltos: Array<{
     detalle_venta_id: number;
     cantidad: number;

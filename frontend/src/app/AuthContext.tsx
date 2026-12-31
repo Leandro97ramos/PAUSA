@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_TOKEN_STORAGE_KEY } from '../shared/services/apiClient';
 import { authService, type AuthUser } from '../shared/services/authService';
+import { clearAllPosCartStorage } from './PosCartContext';
 
 const AUTH_USER_STORAGE_KEY = 'pausa_auth_user';
 
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     window.localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+    clearAllPosCartStorage();
     setToken(null);
     setUser(null);
     queryClient.clear();

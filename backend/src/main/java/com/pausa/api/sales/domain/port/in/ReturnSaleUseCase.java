@@ -20,8 +20,25 @@ public interface ReturnSaleUseCase {
             Long metodoReintegroConfigId,
             boolean reintegrarStock,
             String observaciones,
-            List<ReturnItemInput> itemsDevueltos
+            List<ReturnItemInput> itemsDevueltos,
+            Long clienteId
     ) {
+        public RegisterReturnCommand(
+                Long motivoDevolucionConfigId,
+                Long metodoReintegroConfigId,
+                boolean reintegrarStock,
+                String observaciones,
+                List<ReturnItemInput> itemsDevueltos
+        ) {
+            this(
+                    motivoDevolucionConfigId,
+                    metodoReintegroConfigId,
+                    reintegrarStock,
+                    observaciones,
+                    itemsDevueltos,
+                    null
+            );
+        }
     }
 
     record ReturnSaleResult(

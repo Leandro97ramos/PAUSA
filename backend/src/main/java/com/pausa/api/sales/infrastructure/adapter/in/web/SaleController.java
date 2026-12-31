@@ -1,5 +1,6 @@
 package com.pausa.api.sales.infrastructure.adapter.in.web;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.pausa.api.sales.domain.exception.SaleValidationException;
 import com.pausa.api.sales.domain.model.*;
 import com.pausa.api.sales.domain.port.in.ProcessSaleUseCase;
@@ -95,7 +96,8 @@ public class SaleController {
             @NotNull Long metodo_reintegro_config_id,
             boolean reintegrar_stock,
             String observaciones,
-            @NotEmpty @Valid List<ReturnItemRequest> items_devueltos
+            @NotEmpty @Valid List<ReturnItemRequest> items_devueltos,
+            @JsonAlias("clienteId") Long cliente_id
     ) {
     }
 
@@ -263,6 +265,16 @@ public class SaleController {
         }
     }
 
+    public record QuickSalePaymentMethodResponse(
+            String codigo,
+            String metodo,
+            BigDecimal monto
+    ) {
+        static QuickSalePaymentMethodResponse from(QuickSalePending.PaymentMethodSummary p) {
+            return new QuickSalePaymentMethodResponse(p.codigo(), p.metodo(), p.monto());
+        }
+    }
+
     public record QuickSalePendingResponse(
             Long id,
             Long detalle_venta_id,
@@ -274,7 +286,8 @@ public class SaleController {
             String estado,
             Long conciliado_por_user_id,
             Instant conciliado_at,
-            List<QuickSaleImputationResponse> imputaciones
+            List<QuickSaleImputationResponse> imputaciones,
+            List<QuickSalePaymentMethodResponse> medios_pago
     ) {
         static QuickSalePendingResponse from(QuickSalePending q) {
             return new QuickSalePendingResponse(
@@ -290,6 +303,9 @@ public class SaleController {
                     q.conciliadoAt(),
                     q.imputaciones() != null
                             ? q.imputaciones().stream().map(QuickSaleImputationResponse::from).toList()
+                            : List.of(),
+                    q.mediosPago() != null
+                            ? q.mediosPago().stream().map(QuickSalePaymentMethodResponse::from).toList()
                             : List.of()
             );
         }
@@ -456,7 +472,8 @@ public class SaleController {
                         request.items_devueltos().stream()
                                 .map(i -> new ReturnSaleUseCase.ReturnItemInput(
                                         i.detalle_venta_id(), i.cantidad(), i.monto_reintegro()))
-                                .toList()
+                                .toList(),
+                        request.cliente_id()
                 )
         );
         var fullDetail = salesQueryUseCase.getSaleDetail(id);

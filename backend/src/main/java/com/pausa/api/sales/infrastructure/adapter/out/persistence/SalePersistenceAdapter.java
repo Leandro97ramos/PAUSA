@@ -267,8 +267,22 @@ public class SalePersistenceAdapter implements
     public List<QuickSalePending> findByCompanyAndOptionalStatus(Long companyId, String estado) {
         boolean filterEstado = estado != null && !estado.isBlank();
         String safeEstado = filterEstado ? estado.trim().toUpperCase(Locale.ROOT) : "";
-        return quickSaleRepository.findByCompanyAndOptionalStatus(companyId, filterEstado, safeEstado).stream()
-                .map(this::toQuickSaleDomain)
+        List<QuickSalePendingEntity> entities = quickSaleRepository.findByCompanyAndOptionalStatus(
+                companyId, filterEstado, safeEstado
+        );
+        if (entities.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ventaIds = entities.stream()
+                .map(e -> e.getDetalleVenta().getVenta().getId())
+                .distinct()
+                .toList();
+        Map<Long, List<QuickSalePending.PaymentMethodSummary>> paymentsBySaleId = loadPaymentMethodsBySaleIds(ventaIds);
+        return entities.stream()
+                .map(e -> toQuickSaleDomain(
+                        e,
+                        paymentsBySaleId.getOrDefault(e.getDetalleVenta().getVenta().getId(), List.of())
+                ))
                 .toList();
     }
 
@@ -453,7 +467,49 @@ public class SalePersistenceAdapter implements
         );
     }
 
+    private Map<Long, List<QuickSalePending.PaymentMethodSummary>> loadPaymentMethodsBySaleIds(List<Long> ventaIds) {
+        if (ventaIds == null || ventaIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<QuickSalePending.PaymentMethodSummary>> map = new HashMap<>();
+        jdbc.query("""
+                SELECT pv.venta_id,
+                       cd.code AS metodo_codigo,
+                       cd.name AS metodo_nombre,
+                       pv.monto
+                FROM pagos_venta pv
+                JOIN configuracion_detalle cd ON cd.id = pv.metodo_pago_config_id
+                WHERE pv.venta_id IN (:ventaIds)
+                ORDER BY pv.venta_id ASC, pv.id ASC
+                """,
+                new MapSqlParameterSource("ventaIds", ventaIds),
+                rs -> {
+                    Long ventaId = rs.getLong("venta_id");
+                    BigDecimal rawMonto = rs.getBigDecimal("monto");
+                    BigDecimal monto = rawMonto != null
+                            ? rawMonto.setScale(4, RoundingMode.HALF_UP)
+                            : BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+                    map.computeIfAbsent(ventaId, k -> new ArrayList<>())
+                            .add(new QuickSalePending.PaymentMethodSummary(
+                                    rs.getString("metodo_codigo"),
+                                    rs.getString("metodo_nombre"),
+                                    monto
+                            ));
+                });
+        return map;
+    }
+
     private QuickSalePending toQuickSaleDomain(QuickSalePendingEntity e) {
+        Long ventaId = e.getDetalleVenta().getVenta().getId();
+        List<QuickSalePending.PaymentMethodSummary> mediosPago =
+                loadPaymentMethodsBySaleIds(List.of(ventaId)).getOrDefault(ventaId, List.of());
+        return toQuickSaleDomain(e, mediosPago);
+    }
+
+    private QuickSalePending toQuickSaleDomain(
+            QuickSalePendingEntity e,
+            List<QuickSalePending.PaymentMethodSummary> mediosPago
+    ) {
         SaleDetailEntity dv = e.getDetalleVenta();
         SaleEntity v = dv.getVenta();
         Long companyId = v.getCompanyId();
@@ -491,7 +547,8 @@ public class SalePersistenceAdapter implements
                 QuickSalePending.QuickSaleStatus.valueOf(e.getEstado()),
                 e.getConciliadoPorUserId(),
                 e.getConciliadoAt(),
-                imps
+                imps,
+                mediosPago
         );
     }
 
