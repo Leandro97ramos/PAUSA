@@ -51,6 +51,8 @@ public class SubscriptionGuardInterceptor implements HandlerInterceptor {
         }
 
         boolean isWriteMethod = WRITE_METHODS.contains(request.getMethod().toUpperCase());
+        boolean isSubscriptionSelfServicePath = isSubscriptionSelfServicePath(uri);
+        boolean enforceReadOnlyWriteBlock = isWriteMethod && !isSubscriptionSelfServicePath;
 
         RequiresFeature annotation = AnnotationUtils.findAnnotation(handlerMethod.getMethod(), RequiresFeature.class);
         if (annotation == null) {
@@ -61,7 +63,12 @@ public class SubscriptionGuardInterceptor implements HandlerInterceptor {
         String explicitRequiredPlan = annotation != null ? annotation.requiredPlan() : null;
 
         subscriptionAccessService
-                .evaluateGuardForCompany(user.companyId(), isWriteMethod, requiredFeature, explicitRequiredPlan)
+                .evaluateGuardForCompany(
+                        user.companyId(),
+                        enforceReadOnlyWriteBlock,
+                        requiredFeature,
+                        explicitRequiredPlan
+                )
                 .ifPresent(evaluation -> {
                     if (evaluation.estadoEfectivo() == EstadoSuscripcion.GRACIA) {
                         response.setHeader(HEADER_STATUS, EstadoSuscripcion.GRACIA.name());
@@ -70,6 +77,13 @@ public class SubscriptionGuardInterceptor implements HandlerInterceptor {
                 });
 
         return true;
+    }
+
+    private boolean isSubscriptionSelfServicePath(String uri) {
+        if (uri == null) {
+            return false;
+        }
+        return uri.equals("/api/v1/suscripcion") || uri.startsWith("/api/v1/suscripcion/");
     }
 
     private boolean isExcludedPath(String uri) {
