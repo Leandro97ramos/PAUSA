@@ -28,6 +28,12 @@ spring:
     baseline-on-migrate: false
 
 pausa:
+  deployment:
+    mode: ${PAUSA_DEPLOYMENT_MODE:SAAS}
+  license:
+    file-path: ${PAUSA_LICENSE_FILE_PATH:./license.json}
+    public-key-resource: ${PAUSA_LICENSE_PUBLIC_KEY_RESOURCE:classpath:license/pausa_license_public.pem}
+    public-key-base64: ${PAUSA_LICENSE_PUBLIC_KEY_BASE64:}
   security:
     jwt:
       secret: ${JWT_SECRET:pausa-dev-secret-key-change-in-production-minimum-32-chars-2026}

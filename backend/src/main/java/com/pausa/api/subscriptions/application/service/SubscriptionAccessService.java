@@ -11,7 +11,7 @@ import com.pausa.api.subscriptions.domain.model.Suscripcion;
 import com.pausa.api.subscriptions.domain.port.in.GetCurrentSubscriptionUseCase;
 import com.pausa.api.subscriptions.domain.port.out.PlanRepositoryPort;
 import com.pausa.api.subscriptions.domain.port.out.SubscriptionLimitPort;
-import com.pausa.api.subscriptions.domain.port.out.SubscriptionRepositoryPort;
+import com.pausa.api.subscriptions.domain.port.out.SubscriptionSourcePort;
 import com.pausa.api.subscriptions.domain.service.SubscriptionPolicyService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,18 +51,18 @@ public class SubscriptionAccessService implements GetCurrentSubscriptionUseCase,
             "ticket_termico", "BASE"
     );
 
-    private final SubscriptionRepositoryPort subscriptionRepositoryPort;
+    private final SubscriptionSourcePort subscriptionSourcePort;
     private final PlanRepositoryPort planRepositoryPort;
     private final CurrentUserPort currentUserPort;
     private final SubscriptionPolicyService policyService;
 
     public SubscriptionAccessService(
-            SubscriptionRepositoryPort subscriptionRepositoryPort,
+            SubscriptionSourcePort subscriptionSourcePort,
             PlanRepositoryPort planRepositoryPort,
             CurrentUserPort currentUserPort,
             SubscriptionPolicyService policyService
     ) {
-        this.subscriptionRepositoryPort = subscriptionRepositoryPort;
+        this.subscriptionSourcePort = subscriptionSourcePort;
         this.planRepositoryPort = planRepositoryPort;
         this.currentUserPort = currentUserPort;
         this.policyService = policyService;
@@ -71,7 +71,7 @@ public class SubscriptionAccessService implements GetCurrentSubscriptionUseCase,
     @Override
     public CurrentSubscriptionView getCurrentSubscription() {
         Long companyId = currentUserPort.getCurrentCompanyId();
-        Suscripcion suscripcion = subscriptionRepositoryPort.findByCompanyId(companyId)
+        Suscripcion suscripcion = subscriptionSourcePort.resolveForCompany(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "SUBSCRIPTION_NOT_FOUND",
                         "No existe una suscripción registrada para esta sucursal"
@@ -100,7 +100,7 @@ public class SubscriptionAccessService implements GetCurrentSubscriptionUseCase,
             String requiredFeature,
             String explicitRequiredPlan
     ) {
-        Optional<Suscripcion> maybeSub = subscriptionRepositoryPort.findByCompanyId(companyId);
+        Optional<Suscripcion> maybeSub = subscriptionSourcePort.resolveForCompany(companyId);
         if (maybeSub.isEmpty()) {
             log.warn("No se encontró suscripción registrada para company_id={}; se permite el acceso por compatibilidad.", companyId);
             return Optional.empty();
@@ -132,7 +132,7 @@ public class SubscriptionAccessService implements GetCurrentSubscriptionUseCase,
 
     @Override
     public void validateMaxEmployeesLimit(Long companyId, long currentActiveEmployees) {
-        Optional<Suscripcion> maybeSub = subscriptionRepositoryPort.findByCompanyId(companyId);
+        Optional<Suscripcion> maybeSub = subscriptionSourcePort.resolveForCompany(companyId);
         if (maybeSub.isEmpty()) {
             log.warn("No se encontró suscripción registrada para company_id={} al validar {}; se omite tope.",
                     companyId, LIMIT_MAX_EMPLEADOS);
