@@ -6,6 +6,7 @@ import {
   Clock,
   History,
   Landmark,
+  Lock,
   LogOut,
   Menu,
   Package,
@@ -36,8 +37,15 @@ import { HandoverModal } from '../modules/shifts/components/HandoverModal';
 import { OpenShiftModal } from '../modules/shifts/components/OpenShiftModal';
 import { StartDayModal } from '../modules/shifts/components/StartDayModal';
 import { QuickMovementModal } from '../shared/components/QuickMovementModal';
+import {
+  SubscriptionBanner,
+  SubscriptionHeaderPill,
+} from '../shared/components/subscription/SubscriptionBanner';
+import { SubscriptionStatusModal } from '../shared/components/subscription/SubscriptionStatusModal';
 import { UiScaleControl } from '../shared/components/UiScaleControl';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
+import { useSubscription } from '../shared/hooks/useSubscription';
+import type { SubscriptionFeatureKey } from '../shared/services/subscriptionApi';
 import { formatCurrencyARS } from '../shared/utils/formatters';
 
 interface NavModuleItem {
@@ -46,6 +54,7 @@ interface NavModuleItem {
   shortcut: string;
   altKey: string;
   adminOnly?: boolean;
+  featureKey?: SubscriptionFeatureKey;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -62,6 +71,7 @@ const NAV_MODULES: NavModuleItem[] = [
     shortcut: 'Alt+R',
     altKey: 'r',
     adminOnly: true,
+    featureKey: 'reportes_bi',
     icon: BarChart3,
   },
   { to: '/settings', label: 'Configuración', shortcut: 'Alt+G', altKey: 'g', icon: Settings },
@@ -82,6 +92,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { subscription, isLoading: isSubLoading, hasFeature } = useSubscription();
 
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(() =>
     readStoredBoolean(LEFT_SIDEBAR_STORAGE_KEY)
@@ -162,6 +173,9 @@ export function AppLayout() {
     () => NAV_MODULES.filter((m) => !m.adminOnly || user?.rol === 'ADMIN'),
     [user?.rol]
   );
+
+  const isNavFeatureLocked = (featureKey?: SubscriptionFeatureKey) =>
+    Boolean(featureKey && !isSubLoading && subscription && !hasFeature(featureKey));
 
   const shortcuts = useMemo(
     () => [
@@ -348,32 +362,51 @@ export function AppLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-2.5" aria-label="Módulos principales">
-          {visibleNavModules.map(({ to, label, shortcut, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              title={leftCollapsed ? `${label} (${shortcut})` : undefined}
-              className={({ isActive }) =>
-                `flex items-center rounded-lg py-2 text-sm font-medium transition-colors ${
-                  leftCollapsed ? 'justify-center px-0' : 'justify-between px-3'
-                } ${
-                  isActive
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`
-              }
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" />
-                {!leftCollapsed && <span className="truncate">{label}</span>}
-              </span>
-              {!leftCollapsed && (
-                <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
-                  {shortcut}
-                </kbd>
-              )}
-            </NavLink>
-          ))}
+          {visibleNavModules.map(({ to, label, shortcut, featureKey, icon: Icon }) => {
+            const locked = isNavFeatureLocked(featureKey);
+            return (
+              <NavLink
+                key={to}
+                to={to}
+                title={
+                  locked
+                    ? `${label} — Módulo deshabilitado (${shortcut})`
+                    : leftCollapsed
+                      ? `${label} (${shortcut})`
+                      : undefined
+                }
+                className={({ isActive }) =>
+                  `relative flex items-center rounded-lg py-2 text-sm font-medium transition-colors ${
+                    leftCollapsed ? 'justify-center px-0' : 'justify-between px-3'
+                  } ${
+                    isActive
+                      ? locked
+                        ? 'bg-slate-700 text-slate-200'
+                        : 'bg-emerald-600 text-white'
+                      : locked
+                        ? 'text-slate-400 opacity-65 hover:bg-slate-800/70 hover:text-slate-200'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`
+                }
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!leftCollapsed && <span className="truncate">{label}</span>}
+                </span>
+                {leftCollapsed && locked && (
+                  <Lock className="absolute right-1.5 top-1.5 h-2.5 w-2.5 text-amber-400" />
+                )}
+                {!leftCollapsed &&
+                  (locked ? (
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Módulo deshabilitado" />
+                  ) : (
+                    <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
+                      {shortcut}
+                    </kbd>
+                  ))}
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className={`shrink-0 space-y-2 border-t border-slate-800 text-sm ${leftCollapsed ? 'p-3' : 'p-3.5'}`}>
@@ -427,28 +460,40 @@ export function AppLayout() {
             </div>
 
             <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Módulos principales">
-              {visibleNavModules.map(({ to, label, shortcut, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  onClick={() => setMobileNavOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`
-                  }
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </span>
-                  <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
-                    {shortcut}
-                  </kbd>
-                </NavLink>
-              ))}
+              {visibleNavModules.map(({ to, label, shortcut, featureKey, icon: Icon }) => {
+                const locked = isNavFeatureLocked(featureKey);
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    onClick={() => setMobileNavOpen(false)}
+                    title={locked ? `${label} — Módulo deshabilitado` : undefined}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? locked
+                            ? 'bg-slate-700 text-slate-200'
+                            : 'bg-emerald-600 text-white'
+                          : locked
+                            ? 'text-slate-400 opacity-65 hover:bg-slate-800/70 hover:text-slate-200'
+                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      }`
+                    }
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    {locked ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Módulo deshabilitado" />
+                    ) : (
+                      <kbd className="shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs font-semibold text-slate-300">
+                        {shortcut}
+                      </kbd>
+                    )}
+                  </NavLink>
+                );
+              })}
             </nav>
 
             <div className="shrink-0 border-t border-slate-800 p-4 text-sm">
@@ -479,8 +524,11 @@ export function AppLayout() {
 
       {/* Columna Central */}
       <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
-        {/* Header Superior Compacto y Flexible */}
-        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-4">
+        {/* Banner Global de Suscripción (fijo/no cerrable en SUSPENDIDA, minimizable en GRACIA/TRIAL<=5d) */}
+        <div className="sticky top-0 z-20 shrink-0">
+          <SubscriptionBanner />
+          {/* Header Superior Compacto y Flexible */}
+          <header className="border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
             {/* Izquierda: Hamburguesa + Badges de Jornada, Turno y Operador */}
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
@@ -533,6 +581,9 @@ export function AppLayout() {
                 <User className="h-3 w-3 shrink-0 text-slate-400" />
                 <span className="max-w-[10rem] truncate sm:max-w-[12rem]">{operatorLabel}</span>
               </span>
+
+              {/* Pill compacto persistente si el banner de GRACIA/TRIAL fue minimizado */}
+              <SubscriptionHeaderPill />
             </div>
 
             {/* Derecha: Acciones de Jornada/Turno + Densidad S/M/L + Botón Operativa (< xl) */}
@@ -599,7 +650,8 @@ export function AppLayout() {
               </button>
             </div>
           </div>
-        </header>
+          </header>
+        </div>
 
         {/* Área Central */}
         <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden p-3 sm:p-4 lg:min-h-0 lg:overflow-y-auto lg:p-5">
@@ -811,6 +863,7 @@ export function AppLayout() {
         isOpen={quickSalesTrayModalVisible}
         onClose={hideQuickSalesTrayModal}
       />
+      <SubscriptionStatusModal />
     </div>
   );
 }

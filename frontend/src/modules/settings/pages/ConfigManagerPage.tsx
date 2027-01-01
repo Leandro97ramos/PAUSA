@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Check,
   ExternalLink,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
 import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { FeatureGate } from '../../../shared/components/subscription/FeatureGate';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import {
@@ -32,6 +33,7 @@ import {
 } from '../../../shared/hooks/useSettings';
 import { ConfigAttributeInputs } from '../components/ConfigAttributeInputs';
 import { EmployeesManager } from '../components/EmployeesManager';
+import { MyPlanPanel } from '../components/MyPlanPanel';
 import type { ConfigHeader, ConfigItem } from '../types/config.types';
 import {
   attributeFormFromItem,
@@ -48,8 +50,19 @@ import {
 export function ConfigManagerPage() {
   const { user } = useAuth();
   const isAdmin = user?.rol === 'ADMIN';
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
 
-  const [selectedHeader, setSelectedHeader] = useState('CATEGORIAS');
+  const [selectedHeader, setSelectedHeader] = useState(
+    initialTab === 'MI_PLAN' ? 'MI_PLAN' : 'CATEGORIAS'
+  );
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'MI_PLAN') {
+      setSelectedHeader('MI_PLAN');
+    }
+  }, [searchParams]);
   const [includeHidden, setIncludeHidden] = useState(true);
   const [itemSearch, setItemSearch] = useState('');
   const debouncedItemSearch = useDebouncedValue(itemSearch, 200);
@@ -82,13 +95,14 @@ export function ConfigManagerPage() {
 
   const isSystemSection = selectedHeader === 'PARAMETROS_SISTEMA';
   const isEmployeesSection = selectedHeader === 'EMPLEADOS';
+  const isMyPlanSection = selectedHeader === 'MI_PLAN';
 
   const { data: configTypes = [] } = useConfigTypes();
   const { data: headers = [] } = useConfigHeaders();
   const { data: catalogue, isLoading } = useCatalogue(
     selectedHeader,
     includeHidden,
-    !isSystemSection && !isEmployeesSection
+    !isSystemSection && !isEmployeesSection && !isMyPlanSection
   );
   const { data: systemParams = [] } = useSystemParameters();
 
@@ -362,6 +376,9 @@ export function ConfigManagerPage() {
                 )}
               </optgroup>
             ))}
+            <optgroup label="Suscripción">
+              <option value="MI_PLAN">Mi Plan y Suscripción</option>
+            </optgroup>
           </select>
 
           {isAdmin && showNewHeaderForm && (
@@ -549,6 +566,23 @@ export function ConfigManagerPage() {
             ))}
           </div>
 
+          <div className="border-t border-slate-100 pt-3 space-y-2">
+            <p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+              Suscripción
+            </p>
+            <button
+              type="button"
+              onClick={() => handleSelectHeader('MI_PLAN')}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
+                isMyPlanSection
+                  ? 'bg-emerald-50 font-semibold text-emerald-800'
+                  : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className="truncate">Mi Plan y Suscripción</span>
+            </button>
+          </div>
+
           <div className="border-t border-slate-100 pt-3">
             <p className="mb-1.5 px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
               Accesos directos
@@ -571,7 +605,9 @@ export function ConfigManagerPage() {
 
         {/* Panel derecho: Empleados, Parámetros de Sistema o Catálogo */}
         <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-2">
-          {isEmployeesSection && isAdmin ? (
+          {isMyPlanSection ? (
+            <MyPlanPanel />
+          ) : isEmployeesSection && isAdmin ? (
             <EmployeesManager />
           ) : isSystemSection ? (
             <>
@@ -596,18 +632,32 @@ export function ConfigManagerPage() {
                         {JSON.stringify(param.atributos ?? {})}
                       </pre>
                     </div>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingParam(param);
-                          setParamJsonText(JSON.stringify(param.atributos ?? {}, null, 2));
-                        }}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Editar JSON
-                      </button>
-                    )}
+                    {isAdmin &&
+                      (param.codigo === 'SAFE_BOX_SPREADSHEET_ID' ? (
+                        <FeatureGate feature="caja_fuerte_sheets" variant="inline">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingParam(param);
+                              setParamJsonText(JSON.stringify(param.atributos ?? {}, null, 2));
+                            }}
+                            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Editar JSON
+                          </button>
+                        </FeatureGate>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingParam(param);
+                            setParamJsonText(JSON.stringify(param.atributos ?? {}, null, 2));
+                          }}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Editar JSON
+                        </button>
+                      ))}
                   </div>
                 ))}
               </div>

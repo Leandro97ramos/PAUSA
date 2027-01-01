@@ -12,9 +12,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { LazyLoadFooter } from '../../../shared/components/LazyLoadFooter';
+import { FeatureGate } from '../../../shared/components/subscription/FeatureGate';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useLazyLoadList } from '../../../shared/hooks/useLazyLoadList';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
+import { useSubscription } from '../../../shared/hooks/useSubscription';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { useSuppliersQuery } from '../../contacts/hooks/useContacts';
 import { ProductThumbnail } from '../../pos/components/ProductThumbnail';
@@ -68,6 +70,9 @@ export function InventoryPage() {
   const { data: categoriesCatalogue } = useCatalogue('CATEGORIAS', false);
   const { data: brandsCatalogue } = useCatalogue('MARCAS', false);
   const { data: suppliers = [] } = useSuppliersQuery();
+  const { subscription, isLoading: isSubLoading, hasFeature } = useSubscription();
+  const catalogoMaestroDisabled =
+    !isSubLoading && Boolean(subscription) && !hasFeature('catalogo_maestro');
 
   const categories = useMemo(
     () => categoriesCatalogue?.items ?? [],
@@ -281,6 +286,10 @@ export function InventoryPage() {
           </button>
         </div>
       </header>
+
+      {catalogoMaestroDisabled && (
+        <FeatureGate feature="catalogo_maestro" variant="banner" />
+      )}
 
       {restockBanner && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">

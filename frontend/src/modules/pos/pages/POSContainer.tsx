@@ -15,6 +15,7 @@ import {
 import { usePosCart } from '../../../app/PosCartContext';
 import { useShift } from '../../../app/ShiftContext';
 import { useCatalogue } from '../../../shared/hooks/useSettings';
+import { MODAL_CLOSED_EVENT } from '../../../shared/services/subscriptionApi';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { useCustomersQuery } from '../../contacts/hooks/useContacts';
 import { ChangeCalculator } from '../components/ChangeCalculator';
@@ -114,6 +115,16 @@ export function POSContainer() {
       focusScanner();
     }
   }, [anyModalOpen, isShiftOpen, activeTabId, focusScanner]);
+
+  useEffect(() => {
+    const handleGlobalModalClosed = () => {
+      if (!anyModalOpen && isShiftOpen) {
+        focusScanner();
+      }
+    };
+    window.addEventListener(MODAL_CLOSED_EVENT, handleGlobalModalClosed);
+    return () => window.removeEventListener(MODAL_CLOSED_EVENT, handleGlobalModalClosed);
+  }, [anyModalOpen, isShiftOpen, focusScanner]);
 
   // Cerrar panel desplegable de cobro al hacer clic afuera o presionar Escape
   useEffect(() => {

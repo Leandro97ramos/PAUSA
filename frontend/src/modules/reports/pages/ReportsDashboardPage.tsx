@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
+import { FeatureGate } from '../../../shared/components/subscription/FeatureGate';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { KpiCard } from '../components/KpiCard';
 import {
@@ -45,28 +46,6 @@ export function ReportsDashboardPage() {
   const { user } = useAuth();
   const isAdmin = user?.rol === 'ADMIN';
 
-  const initialRange = useMemo(() => computePresetRange(29), []);
-  const [desde, setDesde] = useState(initialRange.desde);
-  const [hasta, setHasta] = useState(initialRange.hasta);
-  const [selectedUserId, setSelectedUserId] = useState<string>('');
-  const [turnoIdInput, setTurnoIdInput] = useState<string>('');
-
-  const filterParams = useMemo(
-    () => ({
-      desde: desde || undefined,
-      hasta: hasta || undefined,
-      userId: selectedUserId ? Number(selectedUserId) : null,
-      turnoId: turnoIdInput.trim() ? Number(turnoIdInput) : null,
-      limite: 10,
-    }),
-    [desde, hasta, selectedUserId, turnoIdInput]
-  );
-
-  const summaryQuery = useSalesSummaryQuery(filterParams, isAdmin);
-  const stockQuery = useStockValuationQuery(isAdmin);
-  const topProductsQuery = useTopProductsQuery(filterParams, isAdmin);
-  const operatorsQuery = useOperatorsForReportsQuery(isAdmin);
-
   // RN-REP-02: Protección clara en UX si el operador no tiene rol ADMIN
   if (!isAdmin) {
     return (
@@ -91,6 +70,38 @@ export function ReportsDashboardPage() {
       </div>
     );
   }
+
+  return (
+    <FeatureGate feature="reportes_bi">
+      <ReportsDashboardContent />
+    </FeatureGate>
+  );
+}
+
+function ReportsDashboardContent() {
+  const navigate = useNavigate();
+
+  const initialRange = useMemo(() => computePresetRange(29), []);
+  const [desde, setDesde] = useState(initialRange.desde);
+  const [hasta, setHasta] = useState(initialRange.hasta);
+  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [turnoIdInput, setTurnoIdInput] = useState<string>('');
+
+  const filterParams = useMemo(
+    () => ({
+      desde: desde || undefined,
+      hasta: hasta || undefined,
+      userId: selectedUserId ? Number(selectedUserId) : null,
+      turnoId: turnoIdInput.trim() ? Number(turnoIdInput) : null,
+      limite: 10,
+    }),
+    [desde, hasta, selectedUserId, turnoIdInput]
+  );
+
+  const summaryQuery = useSalesSummaryQuery(filterParams, true);
+  const stockQuery = useStockValuationQuery(true);
+  const topProductsQuery = useTopProductsQuery(filterParams, true);
+  const operatorsQuery = useOperatorsForReportsQuery(true);
 
   const kpis = summaryQuery.data?.kpis;
   const stock = stockQuery.data;

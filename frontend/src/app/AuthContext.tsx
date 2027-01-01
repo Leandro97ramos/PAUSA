@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_TOKEN_STORAGE_KEY } from '../shared/services/apiClient';
 import { authService, type AuthUser } from '../shared/services/authService';
+import { clearSubscriptionSessionStorage } from '../shared/services/subscriptionApi';
 import { clearAllPosCartStorage } from './PosCartContext';
 
 const AUTH_USER_STORAGE_KEY = 'pausa_auth_user';
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     window.localStorage.removeItem(AUTH_USER_STORAGE_KEY);
     clearAllPosCartStorage();
+    clearSubscriptionSessionStorage();
     setToken(null);
     setUser(null);
     queryClient.clear();
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (username: string, password: string): Promise<AuthUser> => {
       const res = await authService.login(username, password);
+      clearSubscriptionSessionStorage();
       persistSession(res.token, res.user);
       queryClient.clear();
       return res.user;

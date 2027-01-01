@@ -8,12 +8,15 @@ import {
   Cloud,
   CloudOff,
   Landmark,
+  Lock,
   Play,
   RefreshCw,
   Square,
   Vault,
 } from 'lucide-react';
 import { useShift } from '../../../app/ShiftContext';
+import { FeatureGate } from '../../../shared/components/subscription/FeatureGate';
+import { useSubscription } from '../../../shared/hooks/useSubscription';
 import { formatCurrencyARS } from '../../../shared/utils/formatters';
 import { SafeBoxTransferModal } from '../components/SafeBoxTransferModal';
 import { useSafeBoxWithdrawalsQuery, useTreasuryMutations } from '../hooks/useTreasury';
@@ -57,6 +60,10 @@ export function TreasuryDashboard() {
   const [safeBoxModalOpen, setSafeBoxModalOpen] = useState(false);
   const [syncFilter, setSyncFilter] = useState<string>('TODOS');
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+
+  const { hasFeature, isLoading: isSubLoading, subscription } = useSubscription();
+  const sheetsEnabled = hasFeature('caja_fuerte_sheets');
+  const sheetsDisabled = !isSubLoading && Boolean(subscription) && !sheetsEnabled;
 
   const safeBoxQuery = useSafeBoxWithdrawalsQuery({ syncStatus: syncFilter });
   const { retrySafeBoxWithdrawal, forceSafeBoxSync } = useTreasuryMutations();
@@ -290,16 +297,18 @@ export function TreasuryDashboard() {
               <h2 className="text-base font-bold text-slate-900">
                 Caja Fuerte y Sincronización con Google Sheets
               </h2>
-              {safeBoxData?.google_sheets_configurado ? (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                  <Cloud className="h-3 w-3" />
-                  OAuth2 Activo
-                </span>
-              ) : (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  <CloudOff className="h-3 w-3" />
-                  Cola Local (OAuth2 pendiente en .env)
-                </span>
+              {sheetsEnabled && (
+                safeBoxData?.google_sheets_configurado ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                    <Cloud className="h-3 w-3" />
+                    OAuth2 Activo
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    <CloudOff className="h-3 w-3" />
+                    Cola Local (OAuth2 pendiente en .env)
+                  </span>
+                )
               )}
             </div>
             <p className="mt-0.5 text-xs tabular-nums text-slate-500">
@@ -324,21 +333,29 @@ export function TreasuryDashboard() {
               <option value="ERROR">ERROR</option>
             </select>
 
-            <button
-              type="button"
-              disabled={forceSafeBoxSync.isPending}
-              onClick={() => void handleForceSync()}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 shrink-0 text-emerald-600 ${
-                  forceSafeBoxSync.isPending ? 'animate-spin' : ''
-                }`}
-              />
-              Forzar Sincronización
-            </button>
+            {sheetsEnabled && (
+              <button
+                type="button"
+                disabled={forceSafeBoxSync.isPending}
+                onClick={() => void handleForceSync()}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 shrink-0 text-emerald-600 ${
+                    forceSafeBoxSync.isPending ? 'animate-spin' : ''
+                  }`}
+                />
+                Forzar Sincronización
+              </button>
+            )}
           </div>
         </div>
+
+        {sheetsDisabled && (
+          <div className="border-b border-slate-200 p-4">
+            <FeatureGate feature="caja_fuerte_sheets" variant="banner" />
+          </div>
+        )}
 
         {syncFeedback && (
           <div className="border-b border-slate-200 bg-emerald-50/70 px-4 py-2.5 text-xs font-medium text-emerald-900 sm:px-5">
@@ -384,15 +401,25 @@ export function TreasuryDashboard() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     {r.sync_status !== 'SINCRONIZADO' ? (
-                      <button
-                        type="button"
-                        disabled={retrySafeBoxWithdrawal.isPending}
-                        onClick={() => void handleRetryItem(r.retiro_id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        <RefreshCw className="h-3 w-3 text-emerald-600" />
-                        Reintentar
-                      </button>
+                      sheetsEnabled ? (
+                        <button
+                          type="button"
+                          disabled={retrySafeBoxWithdrawal.isPending}
+                          onClick={() => void handleRetryItem(r.retiro_id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          <RefreshCw className="h-3 w-3 text-emerald-600" />
+                          Reintentar
+                        </button>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-400"
+                          title="Sincronización con Google Sheets deshabilitada en tu plan"
+                        >
+                          <Lock className="h-3 w-3" />
+                          Sync deshabilitada
+                        </span>
+                      )
                     ) : (
                       <span className="text-xs text-slate-400">OK</span>
                     )}
